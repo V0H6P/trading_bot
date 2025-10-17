@@ -1,0 +1,5 @@
+Pour exporter la base de donnée.
+mysqldump -u root -p crypto_db > crypto_db.sql
+
+Pour l'importer :
+mysql -u [user] -p [nom_base] < crypto_db.sql
