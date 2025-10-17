@@ -1,0 +1,1 @@
+Le but est de faire un reseau de neurons qui prend en entrées un certain de nombre de prix (prix par heure), et renvoie si ca monte, stagne, ou descends
