@@ -4,14 +4,20 @@ import torch
 
 engine = create_engine("mysql+pymysql://root:R5&DZag9T#@localhost:3306/crypto_db")
 df = pd.read_sql("select * from klines", con=engine)
-print(df["timestamp"])
+print(df)
 
-def read_open(nb_of_hours, timestamp):
-    return pd.read_sql("select open from")
+# Nouvelle fonction pour lire les prix d'ouverture par ordre croissant du temps
+# en donnant un intervalle de temps et un nombre de points
+def read_open(start_time, end_time, nb_of_points=100):
+    query = f"select open, timestamp from klines where timestamp between '{start_time}' and '{end_time}' order by timestamp limit {nb_of_points};"
+    return pd.read_sql(query, con=engine)
+
+
+print(read_open( "2024-01-01 00:00:00", "2024-03-01 00:00:00", 10))
 
 # peut on transformer un df pandas en un tensor pytorch ?
-try :
-    df = torch.tensor(df)
-except Exception as e:
-    print("Erreur lors de la conversion : ", e)
+# try :
+#     df = torch.tensor(df)
+# except Exception as e:
+#     print("Erreur lors de la conversion : ", e)
 # Non pas directement !
