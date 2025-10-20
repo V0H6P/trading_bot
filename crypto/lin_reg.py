@@ -2,25 +2,29 @@ import numpy as np
 from sql_to_df import read_open
 import pandas as pd
 
-Y = np.zeros((14000))
-X = np.zeros((14000, 99))
+n = 14000
 
-def fill_data():
+Y = np.zeros((n))
+X = np.zeros((n, 99))
+
+
+
+def fill_data(start_time, end_time, nb_of_points):
     # Pour la régression linéaire, on va utiliser une fenêtre glissante
     # X[i] = 99 valeurs consécutives de prix d'ouverture
     # Y[i] = la valeur suivante (à prédire)
     
     # Récupérer toutes les données nécessaires
-    data = read_open("2024-01-01 00:00:00", "2025-12-31 23:59:59", 15000)
+    data = read_open(start_time, end_time, nb_of_points)
     
-    if len(data) < 14100:  # On a besoin d'au moins 14100 points (14000 + 99 + 1)
+    if len(data) < n + 99 + 1:  # On a besoin d'au moins 14100 points (14000 + 99 + 1)
         print(f"Pas assez de données: {len(data)} points disponibles")
         return
     
     # Extraire les prix d'ouverture
     prices = data['open'].values
     
-    for i in range(14000):
+    for i in range(n):
         # X[i] contient 99 prix consécutifs
         X[i] = prices[i:i+99]
         # Y[i] est le prix suivant (celui qu'on veut prédire)
@@ -31,7 +35,7 @@ def fill_data():
 
 # Appel de la fonction pour remplir les données
 if __name__ == "__main__":
-    fill_data()
+    fill_data("2024-01-01 00:00:00", "2025-12-31 23:59:59", 15000)
     
     # Vérification que les données sont bien remplies
     print(f"\nVérification:")
@@ -46,34 +50,44 @@ theta_hat = np.linalg.inv(X.T @ X) @ X.T @ Y
 
 print(f"\nParamètres estimés (theta_hat): {theta_hat[:10]}...")
 
-def test_model(theta, start_index=14099, nb_test_points=500):
+def test_model_by_time(theta, start_time, end_time, nb_test_points=500):
     """
-    Teste le modèle de régression linéaire sur les données restantes
+    Teste le modèle de régression linéaire sur une période de temps spécifique
     
     Args:
         theta: les paramètres du modèle (theta_hat)
-        start_index: index de début pour les données de test (après les données d'entraînement)
-        nb_test_points: nombre de points à utiliser pour le test
+        start_time: début de la période de test (format: "YYYY-MM-DD HH:MM:SS")
+        end_time: fin de la période de test (format: "YYYY-MM-DD HH:MM:SS")
+        nb_test_points: nombre maximum de points à utiliser pour le test
     
     Returns:
         dict: métriques de performance (MSE, MAE, précision directionnelle)
     """
-    # Récupérer plus de données pour avoir des données de test
-    data = read_open("2024-01-01 00:00:00", "2025-12-31 23:59:59", start_index + nb_test_points + 100)
+    # Récupérer les données de test pour la période spécifiée
+    # On ajoute 100 points supplémentaires pour avoir de la marge
+    data = read_open(start_time, end_time, nb_test_points + 100)
     
-    if len(data) < start_index + nb_test_points + 99:
+    if len(data) < 100:  # On a besoin d'au moins 100 points (99 + 1)
         print(f"Pas assez de données pour le test. Données disponibles: {len(data)}")
         return None
     
     prices = data['open'].values
     
-    # Préparer les données de test
-    X_test = np.zeros((nb_test_points, 99))
-    Y_test = np.zeros(nb_test_points)
+    # Calculer le nombre réel de points de test possible
+    max_test_points = len(prices) - 99
+    actual_test_points = min(nb_test_points, max_test_points)
     
-    for i in range(nb_test_points):
-        X_test[i] = prices[start_index + i:start_index + i + 99]
-        Y_test[i] = prices[start_index + i + 99]
+    if actual_test_points <= 0:
+        print(f"Impossible de créer des données de test. Données disponibles: {len(prices)}")
+        return None
+    
+    # Préparer les données de test
+    X_test = np.zeros((actual_test_points, 99))
+    Y_test = np.zeros(actual_test_points)
+    
+    for i in range(actual_test_points):
+        X_test[i] = prices[i:i+99]
+        Y_test[i] = prices[i+99]
     
     # Faire les prédictions
     Y_pred = X_test @ theta
@@ -84,9 +98,12 @@ def test_model(theta, start_index=14099, nb_test_points=500):
     rmse = np.sqrt(mse)
     
     # Précision directionnelle (est-ce que le modèle prédit correctement la direction du mouvement ?)
-    direction_actual = np.sign(Y_test[1:] - Y_test[:-1])
-    direction_pred = np.sign(Y_pred[1:] - Y_test[:-1])  # Direction prédite vs prix actuel précédent
-    directional_accuracy = np.mean(direction_actual == direction_pred)
+    if len(Y_test) > 1:
+        direction_actual = np.sign(Y_test[1:] - Y_test[:-1])
+        direction_pred = np.sign(Y_pred[1:] - Y_test[:-1])  # Direction prédite vs prix actuel précédent
+        directional_accuracy = np.mean(direction_actual == direction_pred)
+    else:
+        directional_accuracy = 0.0
     
     # Erreur relative moyenne
     mape = np.mean(np.abs((Y_test - Y_pred) / Y_test)) * 100
@@ -97,13 +114,15 @@ def test_model(theta, start_index=14099, nb_test_points=500):
         'MAE': mae,
         'MAPE': mape,
         'Directional_Accuracy': directional_accuracy,
-        'nb_test_points': nb_test_points,
+        'nb_test_points': actual_test_points,
+        'start_time': start_time,
+        'end_time': end_time,
         'Y_test': Y_test,
         'Y_pred': Y_pred
     }
     
-    print(f"\n=== RÉSULTATS DU TEST ===")
-    print(f"Nombre de points de test: {nb_test_points}")
+    print(f"\n=== RÉSULTATS DU TEST (PÉRIODE: {start_time} à {end_time}) ===")
+    print(f"Nombre de points de test: {actual_test_points}")
     print(f"MSE (Mean Squared Error): {mse:.6f}")
     print(f"RMSE (Root Mean Squared Error): {rmse:.6f}")
     print(f"MAE (Mean Absolute Error): {mae:.6f}")
@@ -111,25 +130,13 @@ def test_model(theta, start_index=14099, nb_test_points=500):
     print(f"Précision directionnelle: {directional_accuracy:.2%}")
     
     print(f"\nExemples de prédictions:")
-    for i in range(min(5, nb_test_points)):
+    for i in range(min(5, actual_test_points)):
         print(f"  Réel: {Y_test[i]:.6f}, Prédit: {Y_pred[i]:.6f}, Erreur: {abs(Y_test[i] - Y_pred[i]):.6f}")
     
     return results
 
-# Test du modèle sur les données restantes
+# Exemple d'utilisation de la nouvelle fonction de test
 if __name__ == "__main__":
-    # Tester le modèle avec différentes tailles d'échantillons de test
-    test_results = test_model(theta_hat, start_index=14099, nb_test_points=500)
+    # Test sur une période spécifique (par exemple, mars 2024)
+    test_results_march = test_model_by_time(theta_hat, "2025-09-10 00:00:00", "2026-03-31 23:59:59", 500)
     
-    if test_results:
-        # Analyse supplémentaire
-        print(f"\n=== ANALYSE SUPPLÉMENTAIRE ===")
-        print(f"Écart-type des erreurs: {np.std(test_results['Y_test'] - test_results['Y_pred']):.6f}")
-        print(f"Corrélation entre valeurs réelles et prédites: {np.corrcoef(test_results['Y_test'], test_results['Y_pred'])[0,1]:.4f}")
-        
-        # Test avec moins de points pour voir la stabilité
-        print(f"\n=== TEST AVEC MOINS DE POINTS ===")
-        test_small = test_model(theta_hat, start_index=14099, nb_test_points=100)
-        
-        # Sauvegarde des résultats (optionnel)
-        # np.savez('test_results.npz', **test_results)
