@@ -12,7 +12,7 @@ n = 14000
 Y = np.zeros((n))
 X = np.zeros((n, 99))
 
-def fill_data(start_time, end_time, nb_of_points): # On pourra directement l'importer depuis le fichier lin_reg.py
+def fill_data(start_time, end_time, nb_of_points): 
     # Pour la régression linéaire, on va utiliser une fenêtre glissante
     # X[i] = 99 valeurs consécutives de prix d'ouverture
     # Y[i] = la valeur suivante (à prédire)
@@ -31,7 +31,13 @@ def fill_data(start_time, end_time, nb_of_points): # On pourra directement l'imp
         # X[i] contient 99 prix consécutifs
         X[i] = prices[i:i+99]
         # Y[i] est le prix suivant (celui qu'on veut prédire)
-        Y[i] = prices[i+99]
+        prix_final = prices[i+99]
+        if prix_final > X[i][-1]:
+            Y[i] = 1 #le prix monte
+        elif prix_final == X[i][-1]:
+            Y[i] = 0 #le prix stagne : il faudra changer car cela n'arrive jamais, par exemple en considérant que le prix stagne si il ne s'éloigne pas trop du prix d'avant           
+        else :
+            Y[i] = -1 #le prix descends
     
     print(f"Données remplies: X.shape = {X.shape}, Y.shape = {Y.shape}")
     print(f"Exemple: X[0] = {X[0][:5]}... Y[0] = {Y[0]}")
@@ -52,6 +58,53 @@ def fill_data_train(start_time, end_time, nb_of_points):
 class Nn_price_prediction(nn.Module): #la classe du réseau de neurones
     def __init__(self):
         super(Nn_price_prediction, self).__init__()
+        # On peut commencer avec un petit réseau de 1 couche caché de 128 neurones
+        self.fc1 = nn.Linear(99, 128)
+        self.fc2 = nn.Linear(128, 3) # en sorti on a 3 valeurs : -1 : le prix descend, 0 le prix stagne, 1 le prix augmente.
+
+    def forward(self, x):
+        x = torch.relu(self.fc1(x)) # Relu sur la sortie de la première couche
+        x = self.fc2(x)
+        return x #fais passer le vecteur x dans les couches en appliquant les coefficients et la fonction relu
+    
+    def export_weights(self):
+        """ exporter les poids dans un fichier csv pour ensuite les load pour ne pas reprendre l'entraînement de zéro."""
+        pass
+    def load_weight(self):
+        """ fonction pour load les poids dans le réseau."""
+        pass
+
+def training_net(epochs, Net, train_loader):
+    if not(isinstance(Net, Nn_price_prediction)):
+        raise TypeError("Le réseau de neurones donnée en entrée n'est pas une instance de la bonne classe (Nn_price_prediction)")
+    
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu") #on précise quelle ressources de calcul on utilise (cuda pour la carte graphique, cpu pour le processeur)
+
+    model = Net().to(device) #crée le modèle et envoie sur le bon périphérique de calcul
+    criterion = nn.CrossEntropyLoss() #fonction de perte adapté à la classification multiclasse.
+    optimizer = optim.Adam(model.parameters(), lr=0.001)
+
+    for epoch in range(epochs):
+        model.train() #indique que l'on est en mode entraînement, certaines fonctionnalité sont différentes dans ce mode.
+        running_loss = 0.0
+
+        for prices_entry, labels in train_loader:
+            prices_entry, labels = prices_entry.to(device), labels.to(device) #on récupère un batch d'immage et de labels, puis on les mets sur le bon periphérique de calcul.
+
+            optimizer.zero_grad() #remet à zéro les gradients du batch précédent, pour ne pas qu'ils s'accumulent.
+            outputs = model(prices_entry)
+            loss = criterion(outputs, labels) # on calcule l'erreur entre la prédiction et le label. Attention, ce n'est pas juste un réel, c'est un tenseur contenant toute l'information nécessaire pour calculer les gradients à l'étape d'après.
+            loss.backward() # calcul automatique de gradients pour la descente
+            optimizer.step() #mise à jour des poids dans le réseau en suivant la descente du gradient.
+
+            running_loss += loss.item() # on stocke la valeur scalaire des pertes pour les affichers ou les sotcker pour plus tard faire des statistiques.
+
+    print(f"Époque {epoch+1}/{epochs}, perte = {running_loss/len(train_loader):.4f}")
+    
+def test_Nn(Net, test_loader):
+    if not(isinstance(Net, Nn_price_prediction)):
+        raise TypeError("Le réseau de neurones donnée en entrée n'est pas une instance de la bonne classe (Nn_price_prediction)")
+    pass
 
 
 if __name__ == '__main__':
