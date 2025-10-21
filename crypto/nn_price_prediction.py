@@ -9,9 +9,6 @@ import pandas as pd
 
 n = 14000
 
-Y = np.zeros((n))
-X = np.zeros((n, 99))
-
 def fill_data(start_time, end_time, nb_of_points): 
     # Pour la régression linéaire, on va utiliser une fenêtre glissante
     # X[i] = 99 valeurs consécutives de prix d'ouverture
@@ -19,6 +16,9 @@ def fill_data(start_time, end_time, nb_of_points):
     
     # Récupérer toutes les données nécessaires
     data = read_open(start_time, end_time, nb_of_points)
+
+    Y = np.zeros((n))
+    X = np.zeros((n, 99))
     
     if len(data) < n + 99 + 1:  # On a besoin d'au moins 14100 points (14000 + 99 + 1)
         print(f"Pas assez de données: {len(data)} points disponibles")
@@ -38,13 +38,14 @@ def fill_data(start_time, end_time, nb_of_points):
             Y[i] = 0 #le prix stagne : il faudra changer car cela n'arrive jamais, par exemple en considérant que le prix stagne si il ne s'éloigne pas trop du prix d'avant           
         else :
             Y[i] = -1 #le prix descends
+    return X,Y
     
     print(f"Données remplies: X.shape = {X.shape}, Y.shape = {Y.shape}")
     print(f"Exemple: X[0] = {X[0][:5]}... Y[0] = {Y[0]}")
 
-def fill_data_train(start_time, end_time, nb_of_points):
+def fill_data_to_tensor(start_time, end_time, nb_of_points):
     """Formate les données de test dans une dataframe DataLoader pour faciliter l'entraînement du réseau de neurones"""
-    fill_data(start_time, end_time, nb_of_points)
+    X,Y = fill_data(start_time, end_time, nb_of_points)
     # transformation des numpy arrays en tensor pytorch
     Xt  = torch.tensor(X, dtype=torch.float32)
     #print(Xt.shape) # -> torch.Size([14000, 99]) : 14000 "listes" de 99 variables chacunes
@@ -54,6 +55,35 @@ def fill_data_train(start_time, end_time, nb_of_points):
     train_loader = DataLoader(train_dataset, batch_size=64, shuffle=True)
     # A ce stade, nos données d'entraînement sont prêtes.
     return train_loader
+
+def fill_data_test(start_time, end_time, nb_test_points):
+    "Formate les données de test."
+    # Récupérer les données de test pour la période spécifiée
+    # On ajoute 100 points supplémentaires pour avoir de la marge
+    data = read_open(start_time, end_time, nb_test_points + 100)
+    
+    if len(data) < 100:  # On a besoin d'au moins 100 points (99 + 1)
+        print(f"Pas assez de données pour le test. Données disponibles: {len(data)}")
+        return None
+    
+    prices = data['open'].values
+    
+    # Calculer le nombre réel de points de test possible
+    max_test_points = len(prices) - 99
+    actual_test_points = min(nb_test_points, max_test_points)
+    
+    if actual_test_points <= 0:
+        print(f"Impossible de créer des données de test. Données disponibles: {len(prices)}")
+        return None
+    
+    # Préparer les données de test
+    X_test = np.zeros((actual_test_points, 99))
+    Y_test = np.zeros(actual_test_points)
+    
+    for i in range(actual_test_points):
+        X_test[i] = prices[i:i+99]
+        Y_test[i] = prices[i+99]
+
 
 class Nn_price_prediction(nn.Module): #la classe du réseau de neurones
     def __init__(self):
@@ -104,13 +134,13 @@ def training_net(epochs, Net, train_loader):
 def test_Nn(Net, test_loader):
     if not(isinstance(Net, Nn_price_prediction)):
         raise TypeError("Le réseau de neurones donnée en entrée n'est pas une instance de la bonne classe (Nn_price_prediction)")
-    pass
+    
 
 
 if __name__ == '__main__':
     print("début de test")
     try :
-        train_loader = fill_data_train("2024-01-01 00:00:00", "2025-12-31 23:59:59", 15000)
+        train_loader = fill_data_to_tensor("2024-01-01 00:00:00", "2025-12-31 23:59:59", 15000)
     except Exception as e:
         print("erreur : ", e)
     finally :
