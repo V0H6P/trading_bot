@@ -2,22 +2,25 @@ import numpy as np
 from sql_to_df import read_open
 import pandas as pd
 
+# n = nombre de données d'entraînement
+# p = nombre de paramètres
 n = 14000
+p = 9
 
 Y = np.zeros((n))
-X = np.zeros((n, 99))
+X = np.zeros((n, p))
 
 
 
 def fill_data(start_time, end_time, nb_of_points):
     # Pour la régression linéaire, on va utiliser une fenêtre glissante
-    # X[i] = 99 valeurs consécutives de prix d'ouverture
+    # X[i] = p valeurs consécutives de prix d'ouverture
     # Y[i] = la valeur suivante (à prédire)
     
     # Récupérer toutes les données nécessaires
     data = read_open(start_time, end_time, nb_of_points)
-    
-    if len(data) < n + 99 + 1:  # On a besoin d'au moins 14100 points (14000 + 99 + 1)
+
+    if len(data) < n + p + 1:  # On a besoin d'au moins 14100 points (14000 + 99 + 1)
         print(f"Pas assez de données: {len(data)} points disponibles")
         return
     
@@ -26,9 +29,9 @@ def fill_data(start_time, end_time, nb_of_points):
     
     for i in range(n):
         # X[i] contient 99 prix consécutifs
-        X[i] = prices[i:i+99]
+        X[i] = prices[i:i+p]
         # Y[i] est le prix suivant (celui qu'on veut prédire)
-        Y[i] = prices[i+99]
+        Y[i] = prices[i+p]
     
     print(f"Données remplies: X.shape = {X.shape}, Y.shape = {Y.shape}")
     print(f"Exemple: X[0] = {X[0][:5]}... Y[0] = {Y[0]}")
@@ -65,16 +68,16 @@ def test_model_by_time(theta, start_time, end_time, nb_test_points=500):
     """
     # Récupérer les données de test pour la période spécifiée
     # On ajoute 100 points supplémentaires pour avoir de la marge
-    data = read_open(start_time, end_time, nb_test_points + 100)
+    data = read_open(start_time, end_time, nb_test_points + p + 1)
     
-    if len(data) < 100:  # On a besoin d'au moins 100 points (99 + 1)
+    if len(data) < p + 1:  # On a besoin d'au moins 100 points (99 + 1)
         print(f"Pas assez de données pour le test. Données disponibles: {len(data)}")
         return None
     
     prices = data['open'].values
     
     # Calculer le nombre réel de points de test possible
-    max_test_points = len(prices) - 99
+    max_test_points = len(prices) - p
     actual_test_points = min(nb_test_points, max_test_points)
     
     if actual_test_points <= 0:
@@ -82,12 +85,12 @@ def test_model_by_time(theta, start_time, end_time, nb_test_points=500):
         return None
     
     # Préparer les données de test
-    X_test = np.zeros((actual_test_points, 99))
+    X_test = np.zeros((actual_test_points, p))
     Y_test = np.zeros(actual_test_points)
     
     for i in range(actual_test_points):
-        X_test[i] = prices[i:i+99]
-        Y_test[i] = prices[i+99]
+        X_test[i] = prices[i:i+p]
+        Y_test[i] = prices[i+p]
     
     # Faire les prédictions
     Y_pred = X_test @ theta
@@ -106,7 +109,7 @@ def test_model_by_time(theta, start_time, end_time, nb_test_points=500):
         directional_accuracy = 0.0
     
     # Erreur relative moyenne
-    mape = np.mean(np.abs((Y_test - Y_pred) / Y_test)) * 100
+    mape = np.mean(np.abs((Y_test - Y_pred) / Y_test)) * (p + 1)
     
     results = {
         'MSE': mse,
@@ -131,7 +134,7 @@ def test_model_by_time(theta, start_time, end_time, nb_test_points=500):
     
     print(f"\nExemples de prédictions:")
     for i in range(min(5, actual_test_points)):
-        print(f"  Réel: {Y_test[i]:.6f}, Prédit: {Y_pred[i]:.6f}, Erreur: {abs(Y_test[i] - Y_pred[i]):.6f}")
+        print(f"  Réel: {Y_test[i]:.6f}, Prédit: {Y_pred[i]:.6f}, Précédent: {Y_test[i-1]:.6f}, Erreur: {abs(Y_test[i] - Y_pred[i]):.6f}")
     
     return results
 
