@@ -97,7 +97,6 @@ def test_model_by_time(theta, start_time, end_time, nb_test_points=500):
     
     # Calculer les métriques
     mse = np.mean((Y_test - Y_pred) ** 2)
-    mae = np.mean(np.abs(Y_test - Y_pred))
     rmse = np.sqrt(mse)
     
     # Précision directionnelle (est-ce que le modèle prédit correctement la direction du mouvement ?)
@@ -108,14 +107,10 @@ def test_model_by_time(theta, start_time, end_time, nb_test_points=500):
     else:
         directional_accuracy = 0.0
     
-    # Erreur relative moyenne
-    mape = np.mean(np.abs((Y_test - Y_pred) / Y_test)) * (p + 1)
     
     results = {
         'MSE': mse,
         'RMSE': rmse,
-        'MAE': mae,
-        'MAPE': mape,
         'Directional_Accuracy': directional_accuracy,
         'nb_test_points': actual_test_points,
         'start_time': start_time,
@@ -128,8 +123,6 @@ def test_model_by_time(theta, start_time, end_time, nb_test_points=500):
     print(f"Nombre de points de test: {actual_test_points}")
     print(f"MSE (Mean Squared Error): {mse:.6f}")
     print(f"RMSE (Root Mean Squared Error): {rmse:.6f}")
-    print(f"MAE (Mean Absolute Error): {mae:.6f}")
-    print(f"MAPE (Mean Absolute Percentage Error): {mape:.2f}%")
     print(f"Précision directionnelle: {directional_accuracy:.2%}")
     
     print(f"\nExemples de prédictions:")
