@@ -5,7 +5,7 @@ import pandas as pd
 # n = nombre de données d'entraînement
 # p = nombre de paramètres
 n = 14000
-p = 9
+p = 299
 
 Y = np.zeros((n))
 X = np.zeros((n, p))
@@ -133,6 +133,6 @@ def test_model_by_time(theta, start_time, end_time, nb_test_points=500):
 
 # Exemple d'utilisation de la nouvelle fonction de test
 if __name__ == "__main__":
-    # Test sur une période spécifique (par exemple, mars 2024)
-    test_results_march = test_model_by_time(theta_hat, "2025-09-10 00:00:00", "2026-03-31 23:59:59", 500)
+    # Test sur une période spécifique 
+    test_results_march = test_model_by_time(theta_hat, "2025-09-10 00:00:00", "2026-03-31 23:59:59", 1500)
     

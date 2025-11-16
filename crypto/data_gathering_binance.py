@@ -35,10 +35,28 @@ df[["open", "high", "low", "close", "volume"]] = df[["open", "high", "low", "clo
 # Connexion à MySQL
 engine = create_engine("mysql+pymysql://root:R5&DZag9T#@localhost:3306/crypto_db")
 df["symbol"] = "BTCUSDT"
+
 try:
-    df.to_sql("klines", con=engine, if_exists="append", index=False)
-    # Permet d'insérer le contenu de df dans la table klines de la base de donnée. con=engine : on précise qu'on utilise le moteur de sqlalchemy
-    # if_exists s'occupe de gérer la présence de données dans la table : fail : oblige la table à être vide : renvoie une erreur sinon, append : "ecrit a la suite", replace : efface et écrit par dessus.
-    #  index : true : rajoute une colonne d'index. False ici car la table gère automatique l'index.
+    # Récupérer les timestamps existants dans la base de données pour éviter les doublons
+    existing_timestamps = pd.read_sql(
+        "SELECT DISTINCT timestamp FROM klines WHERE symbol = 'BTCUSDT'", 
+        con=engine
+    )
+    
+    if not existing_timestamps.empty:
+        # Filtrer les nouvelles bougies (celles qui ne sont pas déjà dans la DB)
+        df_new = df[~df['timestamp'].isin(existing_timestamps['timestamp'])]
+        print(f"Bougies existantes: {len(existing_timestamps)}, Nouvelles bougies: {len(df_new)}")
+    else:
+        df_new = df
+        print(f"Aucune bougie existante, insertion de {len(df_new)} bougies")
+    
+    # Insérer uniquement les nouvelles bougies
+    if not df_new.empty:
+        df_new.to_sql("klines", con=engine, if_exists="append", index=False)
+        print(f"{len(df_new)} nouvelles bougies insérées avec succès")
+    else:
+        print("Aucune nouvelle bougie à insérer")
+        
 except Exception as e:
-    print("erreur lors de la connexion : ",e)
+    print("Erreur lors de la connexion ou de l'insertion : ", e)
