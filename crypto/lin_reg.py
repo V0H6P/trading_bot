@@ -4,19 +4,23 @@ import pandas as pd
 
 # n = nombre de données d'entraînement
 # p = nombre de paramètres
-n = 14000
-p = 299
+n = 70000
+p = 14000
 
 Y = np.zeros((n))
 X = np.zeros((n, p))
 
 
 
-def fill_data(start_time, end_time, nb_of_points):
+def fill_data(start_time, end_time):
     # Pour la régression linéaire, on va utiliser une fenêtre glissante
     # X[i] = p valeurs consécutives de prix d'ouverture
     # Y[i] = la valeur suivante (à prédire)
     
+    
+    nb_of_points = n +p + 1 
+        
+
     # Récupérer toutes les données nécessaires
     data = read_open(start_time, end_time, nb_of_points)
 
@@ -38,7 +42,7 @@ def fill_data(start_time, end_time, nb_of_points):
 
 # Appel de la fonction pour remplir les données
 if __name__ == "__main__":
-    fill_data("2024-01-01 00:00:00", "2025-12-31 23:59:59", 15000)
+    fill_data("2025-11-15 00:00:00", "2025-11-16 00:00:00")
     
     # Vérification que les données sont bien remplies
     print(f"\nVérification:")
@@ -53,7 +57,7 @@ theta_hat = np.linalg.inv(X.T @ X) @ X.T @ Y
 
 print(f"\nParamètres estimés (theta_hat): {theta_hat[:10]}...")
 
-def test_model_by_time(theta, start_time, end_time, nb_test_points=500):
+def test_model_by_time(theta, start_time, end_time, nb_test_points):
     """
     Teste le modèle de régression linéaire sur une période de temps spécifique
     
@@ -134,5 +138,5 @@ def test_model_by_time(theta, start_time, end_time, nb_test_points=500):
 # Exemple d'utilisation de la nouvelle fonction de test
 if __name__ == "__main__":
     # Test sur une période spécifique 
-    test_results_march = test_model_by_time(theta_hat, "2025-09-10 00:00:00", "2026-03-31 23:59:59", 1500)
+    test_results_march = test_model_by_time(theta_hat, "2025-11-16 00:00:00", "2026-03-31 23:59:59", 3000)
     

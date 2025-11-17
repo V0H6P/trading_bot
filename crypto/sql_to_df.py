@@ -3,7 +3,7 @@ from sqlalchemy import create_engine
 import torch
 
 engine = create_engine("mysql+pymysql://root:R5&DZag9T#@localhost:3306/crypto_db")
-df = pd.read_sql("select * from klines", con=engine)
+#df = pd.read_sql("select * from klines order by timestamp", con=engine)
 #print(df)
 
 # Nouvelle fonction pour lire les prix d'ouverture par ordre croissant du temps
@@ -13,7 +13,7 @@ def read_open(start_time, end_time, nb_of_points=100):
     return pd.read_sql(query, con=engine)
 
 
-#print(read_open( "2024-01-01 00:00:00", "2024-03-01 00:00:00", 10))
+#print(read_open( "2025-11-15 00:00:00", "2025-11-16 00:00:00", 10))
 
 # peut on transformer un df pandas en un tensor pytorch ?
 # try :
