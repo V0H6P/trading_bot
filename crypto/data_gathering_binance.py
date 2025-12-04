@@ -21,25 +21,26 @@ ticker = client.get_symbol_ticker(symbol="BTCUSDT") #renvoie le prix de l'indice
     # taker_buy_quote → équivalent de ce volume en devise de cotation
     # ignore → champ sans utilité (toujours 0)
 
-klines = client.get_historical_klines('BTCUSDT', Client.KLINE_INTERVAL_1SECOND, start_str='15 Nov, 2025', end_str='31 Dec, 2025')
+klines = client.get_historical_klines('BTCUSDT', Client.KLINE_INTERVAL_1MINUTE, start_str='15 Nov, 2025', end_str='31 Dec, 2025')
 df = pd.DataFrame(klines, columns=[
     "timestamp", "open", "high", "low", "close", "volume",
     "close_time", "quote_asset_volume", "num_trades",
-    "taker_buy_base", "taker_buy_quote", "ignore"
-])
+    "taker_buy_base", "taker_buy_quote", "ignore"])
 
 df["timestamp"] = pd.to_datetime(df['timestamp'], unit = 'ms') #conversion en ms
-df = df[["timestamp", "open", "high", "low", "close", "volume"]] #on ne garde que les données des bougies intéressantes.
-df[["open", "high", "low", "close", "volume"]] = df[["open", "high", "low", "close", "volume"]].astype(float) #conversion en float.
+df = df[["timestamp", "open", "high", "low", "close", "num_trades","volume", "taker_buy_base", "taker_buy_quote"]] #on ne garde que les données des bougies intéressantes.
+df[["open", "high", "low", "close", "volume", "num_trades", "taker_buy_base", "taker_buy_quote"]] = df[["open", "high", "low", "close", "volume", "num_trades", "taker_buy_base", "taker_buy_quote"]].astype(float) #conversion en float.
 
 # Connexion à MySQL
-engine = create_engine("mysql+pymysql://root:R5&DZag9T#@localhost:3306/crypto_db")
-df["symbol"] = "BTCUSDT"
+
+ENGINE_URL = "mysql+pymysql://trading_user:MotDePasseUltraSecret42!@localhost:3306/trading"
+
+engine = create_engine(ENGINE_URL)
 
 try:
     # Récupérer les timestamps existants dans la base de données pour éviter les doublons
     existing_timestamps = pd.read_sql(
-        "SELECT DISTINCT timestamp FROM klines WHERE symbol = 'BTCUSDT'", 
+        "SELECT DISTINCT timestamp FROM BTCUSDT", 
         con=engine
     )
     
@@ -53,7 +54,7 @@ try:
     
     # Insérer uniquement les nouvelles bougies
     if not df_new.empty:
-        df_new.to_sql("klines", con=engine, if_exists="append", index=False)
+        df_new.to_sql("BTCUSDT", con=engine, if_exists="append", index=False)
         print(f"{len(df_new)} nouvelles bougies insérées avec succès")
     else:
         print("Aucune nouvelle bougie à insérer")
