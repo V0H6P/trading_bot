@@ -9,13 +9,13 @@ import pandas as pd
 
 n = 14000
 
-def fill_data(start_time, end_time, nb_of_points): 
+def fill_data(start_time, nb_of_points): 
     # Pour la régression linéaire, on va utiliser une fenêtre glissante
     # X[i] = 99 valeurs consécutives de prix d'ouverture
     # Y[i] = la valeur suivante (à prédire)
     
     # Récupérer toutes les données nécessaires
-    data = read_open(start_time, end_time, nb_of_points)
+    data = read_open(start_time, nb_of_points)
 
     Y = np.zeros((n))
     X = np.zeros((n, 99))
@@ -43,24 +43,13 @@ def fill_data(start_time, end_time, nb_of_points):
     print(f"Données remplies: X.shape = {X.shape}, Y.shape = {Y.shape}")
     print(f"Exemple: X[0] = {X[0][:5]}... Y[0] = {Y[0]}")
 
-def fill_data_to_tensor(start_time, end_time, nb_of_points):
-    """Formate les données de test dans une dataframe DataLoader pour faciliter l'entraînement du réseau de neurones"""
-    X,Y = fill_data(start_time, end_time, nb_of_points)
-    # transformation des numpy arrays en tensor pytorch
-    Xt  = torch.tensor(X, dtype=torch.float32)
-    #print(Xt.shape) # -> torch.Size([14000, 99]) : 14000 "listes" de 99 variables chacunes
-    Yt = torch.tensor(Y,dtype=torch.float32 )
-    # on va maintenant stocker ces tenseurs dans une dataframe DataLoader, facilitant le traitement pour l'entraînement.
-    train_dataset = TensorDataset(Xt, Yt)
-    train_loader = DataLoader(train_dataset, batch_size=64, shuffle=True)
-    # A ce stade, nos données d'entraînement sont prêtes.
-    return train_loader
 
-def fill_data_test(start_time, end_time, nb_test_points):
+
+def fill_data_test(start_time, nb_test_points):
     "Formate les données de test."
     # Récupérer les données de test pour la période spécifiée
     # On ajoute 100 points supplémentaires pour avoir de la marge
-    data = read_open(start_time, end_time, nb_test_points + 100)
+    data = read_open(start_time, nb_test_points + 100)
     
     if len(data) < 100:  # On a besoin d'au moins 100 points (99 + 1)
         print(f"Pas assez de données pour le test. Données disponibles: {len(data)}")
@@ -82,7 +71,31 @@ def fill_data_test(start_time, end_time, nb_test_points):
     
     for i in range(actual_test_points):
         X_test[i] = prices[i:i+99]
-        Y_test[i] = prices[i+99]
+        prix_final = prices[i+99]
+        if prix_final > X_test[i][-1]:
+            Y_test[i] = 1 #le prix monte
+        elif prix_final == X_test[i][-1]:
+            Y_test[i] = 0 #le prix stagne : il faudra changer car cela n'arrive jamais, par exemple en considérant que le prix stagne si il ne s'éloigne pas trop du prix d'avant           
+        else :
+            Y_test[i] = -1 #le prix descends
+    return X_test, Y_test
+
+def fill_data_to_tensor(start_time, nb_of_points, melange:bool, train:bool):
+    """Formate les données de test dans une dataframe DataLoader pour faciliter l'entraînement du réseau de neurones"""
+    if train: #si on appelle la fonction pour entraîner :
+        X,Y = fill_data(start_time, nb_of_points)
+    else : #si c'est pour le tester
+        X,Y = fill_data_test(start_time, nb_of_points)
+    # transformation des numpy arrays en tensor pytorch
+    Xt  = torch.tensor(X, dtype=torch.float32)
+    #print(Xt.shape) # -> torch.Size([14000, 99]) : 14000 "listes" de 99 variables chacunes
+    Y = Y + 1 #on réhausse de 1 tout les indices pour que ca soit gérable par l'optimizer de pytorch
+    Yt = torch.tensor(Y,dtype=torch.long )
+    # on va maintenant stocker ces tenseurs dans une dataframe DataLoader, facilitant le traitement pour l'entraînement.
+    dataset = TensorDataset(Xt, Yt)
+    loader = DataLoader(dataset, batch_size=64, shuffle=melange)
+    # A ce stade, nos données d'entraînement sont prêtes.
+    return loader
 
 
 class Nn_price_prediction(nn.Module): #la classe du réseau de neurones
@@ -110,7 +123,7 @@ def training_net(epochs, Net, train_loader):
     
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu") #on précise quelle ressources de calcul on utilise (cuda pour la carte graphique, cpu pour le processeur)
 
-    model = Net().to(device) #crée le modèle et envoie sur le bon périphérique de calcul
+    model = Net.to(device) #crée le modèle et envoie sur le bon périphérique de calcul
     criterion = nn.CrossEntropyLoss() #fonction de perte adapté à la classification multiclasse.
     optimizer = optim.Adam(model.parameters(), lr=0.001)
 
@@ -119,7 +132,7 @@ def training_net(epochs, Net, train_loader):
         running_loss = 0.0
 
         for prices_entry, labels in train_loader:
-            prices_entry, labels = prices_entry.to(device), labels.to(device) #on récupère un batch d'immage et de labels, puis on les mets sur le bon periphérique de calcul.
+            prices_entry, labels = prices_entry.to(device), labels.to(device) #on récupère un batch de prix et de labels, puis on les mets sur le bon periphérique de calcul.
 
             optimizer.zero_grad() #remet à zéro les gradients du batch précédent, pour ne pas qu'ils s'accumulent.
             outputs = model(prices_entry)
@@ -132,17 +145,39 @@ def training_net(epochs, Net, train_loader):
     print(f"Époque {epoch+1}/{epochs}, perte = {running_loss/len(train_loader):.4f}")
     
 def test_Nn(Net, test_loader):
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = Net.to(device)
+    model.eval()
+    correct = 0
+    total = 0
     if not(isinstance(Net, Nn_price_prediction)):
         raise TypeError("Le réseau de neurones donnée en entrée n'est pas une instance de la bonne classe (Nn_price_prediction)")
+    with torch.no_grad():
+        for prices_entry, labels in test_loader:
+            prices, labels = prices_entry.to(device), labels.to(device)
+            output = model(prices)
+            _, predicted = torch.max(output.data, 1) #on regarde quel neurone s'active le plus
+            total += labels.size(0)
+            correct += (predicted == labels).sum().item()
+    return 100*correct/total
     
 
 
 if __name__ == '__main__':
-    print("début de test")
+    Net = Nn_price_prediction()
+    print("début train")
     try :
-        train_loader = fill_data_to_tensor("2024-01-01 00:00:00", "2025-12-31 23:59:59", 15000)
+        train_loader = fill_data_to_tensor("2025-11-15 00:00:00", 15000, melange=True, train=True)
+        training_net(1, Net, train_loader)
     except Exception as e:
-        print("erreur : ", e)
+        print("erreur train : ", e)
+    finally :
+        print("début test")
+    try :
+        test_loader = fill_data_to_tensor("2025-11-15 00:00:00", 5000, melange=False, train=False)
+    except Exception as e:
+        print("erreur test : ", e)
     finally :
         print("fin de test")
+    
 

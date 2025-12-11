@@ -4,8 +4,8 @@ import pandas as pd
 
 # n = nombre de données d'entraînement
 # p = nombre de paramètres
-n = 70000
-p = 14000
+n = 7000
+p = 1400
 
 Y = np.zeros((n))
 X = np.zeros((n, p))
