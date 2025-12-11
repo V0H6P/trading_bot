@@ -175,6 +175,7 @@ if __name__ == '__main__':
         print("début test")
     try :
         test_loader = fill_data_to_tensor("2025-11-15 00:00:00", 5000, melange=False, train=False)
+        print(test_Nn(Net, test_loader))
     except Exception as e:
         print("erreur test : ", e)
     finally :
