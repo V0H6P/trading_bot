@@ -6,6 +6,7 @@ from torch.utils.data import DataLoader ,TensorDataset #permet de charger les do
 import numpy as np
 from sql_to_df import read_open
 import pandas as pd
+from tqdm import tqdm
 
 n = 14000
 
@@ -99,16 +100,25 @@ def fill_data_to_tensor(start_time, nb_of_points, melange:bool, train:bool):
 
 
 class Nn_price_prediction(nn.Module): #la classe du réseau de neurones
-    def __init__(self):
+    def __init__(self, hidden_layer=[128, 64, 32, 16]):
         super(Nn_price_prediction, self).__init__()
-        # On peut commencer avec un petit réseau de 1 couche caché de 128 neurones
-        self.fc1 = nn.Linear(99, 128)
-        self.fc2 = nn.Linear(128, 3) # en sorti on a 3 valeurs : -1 : le prix descend, 0 le prix stagne, 1 le prix augmente.
+        layer = []
+        # première couche caché :
+        layer.append(nn.Linear(99, hidden_layer[0]))
+        layer.append(nn.ReLU())
+        # Couche caché :
+        for i in range(len(hidden_layer)-1):
+            layer.append(nn.Linear(hidden_layer[i], hidden_layer[i+1]))
+            layer.append(nn.ReLU())
+        # Couche finale
+        layer.append(nn.Linear(hidden_layer[-1], 3))
+
+        self.network = nn.Sequential(*layer) # * est un opérateur de déballage, qui permet de passer une liste en argument pour enfait passer tout les éléments de la liste en argument
+
+
 
     def forward(self, x):
-        x = torch.relu(self.fc1(x)) # Relu sur la sortie de la première couche
-        x = self.fc2(x)
-        return x #fais passer le vecteur x dans les couches en appliquant les coefficients et la fonction relu
+       return self.network(x)
     
     def export_weights(self):
         """ exporter les poids dans un fichier csv pour ensuite les load pour ne pas reprendre l'entraînement de zéro."""
@@ -123,11 +133,16 @@ def training_net(epochs, Net, train_loader):
     
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu") #on précise quelle ressources de calcul on utilise (cuda pour la carte graphique, cpu pour le processeur)
 
+    print(f"Device utilisé : {device}")
+    if torch.cuda.is_available():
+        print(f"GPU : {torch.cuda.get_device_name(0)}")
+
     model = Net.to(device) #crée le modèle et envoie sur le bon périphérique de calcul
     criterion = nn.CrossEntropyLoss() #fonction de perte adapté à la classification multiclasse.
     optimizer = optim.Adam(model.parameters(), lr=0.001)
 
     for epoch in range(epochs):
+        print("Boucle numéro : ", epoch)
         model.train() #indique que l'on est en mode entraînement, certaines fonctionnalité sont différentes dans ce mode.
         running_loss = 0.0
 
@@ -141,6 +156,7 @@ def training_net(epochs, Net, train_loader):
             optimizer.step() #mise à jour des poids dans le réseau en suivant la descente du gradient.
 
             running_loss += loss.item() # on stocke la valeur scalaire des pertes pour les affichers ou les sotcker pour plus tard faire des statistiques.
+
 
     print(f"Époque {epoch+1}/{epochs}, perte = {running_loss/len(train_loader):.4f}")
     
@@ -168,14 +184,14 @@ if __name__ == '__main__':
     print("début train")
     try :
         train_loader = fill_data_to_tensor("2025-11-15 00:00:00", 15000, melange=True, train=True)
-        training_net(1, Net, train_loader)
+        training_net(100, Net, train_loader)
     except Exception as e:
         print("erreur train : ", e)
     finally :
         print("début test")
     try :
         test_loader = fill_data_to_tensor("2025-11-15 00:00:00", 5000, melange=False, train=False)
-        print(test_Nn(Net, test_loader))
+        print("pourcentage de réussite : ",test_Nn(Net, test_loader))
     except Exception as e:
         print("erreur test : ", e)
     finally :
