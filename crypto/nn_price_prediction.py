@@ -27,6 +27,11 @@ def fill_data(start_time, nb_of_points):
     
     # Extraire les prix d'ouverture
     prices = data['open'].values
+
+    # Normalisation des données
+    mean = prices.mean()
+    std = prices.std()
+    prices = (prices - mean)/std
     
     for i in range(n):
         # X[i] contient 99 prix consécutifs
@@ -57,6 +62,11 @@ def fill_data_test(start_time, nb_test_points):
         return None
     
     prices = data['open'].values
+
+    # Normalisation des données
+    mean = prices.mean()
+    std = prices.std()
+    prices = (prices - mean)/std
     
     # Calculer le nombre réel de points de test possible
     max_test_points = len(prices) - 99
@@ -120,12 +130,16 @@ class Nn_price_prediction(nn.Module): #la classe du réseau de neurones
     def forward(self, x):
        return self.network(x)
     
-    def export_weights(self):
+    def export_weights(self, filepath="model_weights.pth"):
         """ exporter les poids dans un fichier csv pour ensuite les load pour ne pas reprendre l'entraînement de zéro."""
-        pass
-    def load_weight(self):
+        torch.save(self.state_dict(), filepath)
+        print(f"poids sauvegardés dans {filepath}")
+
+    def load_weight(self, filepath):
         """ fonction pour load les poids dans le réseau."""
-        pass
+        self.load_state_dict(torch.load(filepath))
+        self.eval()
+        print(f"Poids chargé depuis {filepath}")
 
 def training(Net, epochs, train_loader):
     if not isinstance(Net, Nn_price_prediction):
@@ -158,7 +172,7 @@ def training(Net, epochs, train_loader):
             running_loss += loss.item() # on stocke la valeur scalaire des pertes pour les affichers ou les sotcker pour plus tard faire des statistiques.
 
 
-    print(f"Époque {epoch+1}/{epochs}, perte = {running_loss/len(train_loader):.4f}")
+        print(f"Époque {epoch+1}/{epochs}, perte = {running_loss/len(train_loader):.4f}")
 
 def test(Net, test_loader):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -184,14 +198,17 @@ if __name__ == '__main__':
     print("début train")
     try :
         train_loader = fill_data_to_tensor("2025-11-15 00:00:00", 15000, melange=True, train=True)
-        training(Net, 10, train_loader)
+        training(Net, 50, train_loader)
     except Exception as e:
         print("erreur train : ", e)
     finally :
         print("début test")
     try :
         test_loader = fill_data_to_tensor("2025-11-15 00:00:00", 5000, melange=False, train=False)
+        precision = test(Net, test_loader)
         print("pourcentage de réussite : ",test(Net, test_loader))
+        filepath = "model_with_acc_" + str(precision) + ".pth"
+        Net.export_weights(filepath)
     except Exception as e:
         print("erreur test : ", e)
     finally :
