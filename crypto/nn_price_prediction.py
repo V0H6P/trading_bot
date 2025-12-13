@@ -127,8 +127,8 @@ class Nn_price_prediction(nn.Module): #la classe du réseau de neurones
         """ fonction pour load les poids dans le réseau."""
         pass
 
-def training_net(epochs, Net, train_loader):
-    if not(isinstance(Net, Nn_price_prediction)):
+def training(Net, epochs, train_loader):
+    if not isinstance(Net, Nn_price_prediction):
         raise TypeError("Le réseau de neurones donnée en entrée n'est pas une instance de la bonne classe (Nn_price_prediction)")
     
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu") #on précise quelle ressources de calcul on utilise (cuda pour la carte graphique, cpu pour le processeur)
@@ -159,14 +159,14 @@ def training_net(epochs, Net, train_loader):
 
 
     print(f"Époque {epoch+1}/{epochs}, perte = {running_loss/len(train_loader):.4f}")
-    
-def test_Nn(Net, test_loader):
+
+def test(Net, test_loader):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = Net.to(device)
     model.eval()
     correct = 0
     total = 0
-    if not(isinstance(Net, Nn_price_prediction)):
+    if not isinstance(Net, Nn_price_prediction):
         raise TypeError("Le réseau de neurones donnée en entrée n'est pas une instance de la bonne classe (Nn_price_prediction)")
     with torch.no_grad():
         for prices_entry, labels in test_loader:
@@ -184,14 +184,14 @@ if __name__ == '__main__':
     print("début train")
     try :
         train_loader = fill_data_to_tensor("2025-11-15 00:00:00", 15000, melange=True, train=True)
-        training_net(100, Net, train_loader)
+        training(Net, 10, train_loader)
     except Exception as e:
         print("erreur train : ", e)
     finally :
         print("début test")
     try :
         test_loader = fill_data_to_tensor("2025-11-15 00:00:00", 5000, melange=False, train=False)
-        print("pourcentage de réussite : ",test_Nn(Net, test_loader))
+        print("pourcentage de réussite : ",test(Net, test_loader))
     except Exception as e:
         print("erreur test : ", e)
     finally :
