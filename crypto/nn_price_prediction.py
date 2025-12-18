@@ -174,22 +174,32 @@ def training(Net, epochs, train_loader):
 
         print(f"Époque {epoch+1}/{epochs}, perte = {running_loss/len(train_loader):.4f}")
 
-def test(Net, test_loader):
+def test(Net, test_loader, treshold=0.5):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = Net.to(device)
     model.eval()
     correct = 0
     total = 0
+    ignored =  0
     if not isinstance(Net, Nn_price_prediction):
         raise TypeError("Le réseau de neurones donnée en entrée n'est pas une instance de la bonne classe (Nn_price_prediction)")
     with torch.no_grad():
         for prices_entry, labels in test_loader:
             prices, labels = prices_entry.to(device), labels.to(device)
             output = model(prices)
-            _, predicted = torch.max(output.data, 1) #on regarde quel neurone s'active le plus
-            total += labels.size(0)
-            correct += (predicted == labels).sum().item()
-    return 100*correct/total
+            proba = torch.softmax(output, dim=1) #on transforme en proba
+            max_proba, predicted = torch.max(output.data, 1) #on regarde quel neurone s'active le plus
+            
+            # On ne considère que les cas dont l'activation est supérieur au treshold
+            mask = max_proba >= treshold
+            total += mask.sum().item()
+            ignored += (~mask).sum().item()
+            correct += ((predicted == labels) & mask).sum().item()
+    if total > 0:
+        return 100*correct/total
+    else :
+        print("Aucune décision n'est prise, le réseau n'est pas assez sur de lui")
+        return 0
     
 
 
@@ -198,14 +208,14 @@ if __name__ == '__main__':
     print("début train")
     try :
         train_loader = fill_data_to_tensor("2025-11-15 00:00:00", 15000, melange=True, train=True)
-        training(Net, 50, train_loader)
+        training(Net, 5000, train_loader)
     except Exception as e:
         print("erreur train : ", e)
     finally :
         print("début test")
     try :
         test_loader = fill_data_to_tensor("2025-11-15 00:00:00", 5000, melange=False, train=False)
-        precision = test(Net, test_loader)
+        precision = test(Net, test_loader, 0.6)
         print("pourcentage de réussite : ",test(Net, test_loader))
         filepath = "model_with_acc_" + str(precision) + ".pth"
         Net.export_weights(filepath)
