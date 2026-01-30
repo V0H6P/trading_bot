@@ -188,7 +188,7 @@ def test(Net, test_loader, treshold=0.5):
             prices, labels = prices_entry.to(device), labels.to(device)
             output = model(prices)
             proba = torch.softmax(output, dim=1) #on transforme en proba
-            max_proba, predicted = torch.max(output.data, 1) #on regarde quel neurone s'active le plus
+            max_proba, predicted = torch.max(proba, 1) #on regarde quel neurone s'active le plus
             
             # On ne considère que les cas dont l'activation est supérieur au treshold
             mask = max_proba >= treshold
@@ -196,7 +196,9 @@ def test(Net, test_loader, treshold=0.5):
             ignored += (~mask).sum().item()
             correct += ((predicted == labels) & mask).sum().item()
     if total > 0:
+        print("total : ", total)
         return 100*correct/total
+
     else :
         print("Aucune décision n'est prise, le réseau n'est pas assez sur de lui")
         return 0
