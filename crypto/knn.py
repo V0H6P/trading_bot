@@ -60,7 +60,7 @@ def test_model(knn, X_test, Y_test):
     accuracy = knn.score(X_test, Y_test)
     print(f"Précision du modèle KNN sur les données de test: {accuracy * 100:.2f}%")
     
-test_model(knn, X_test, Y_test)
+# test_model(knn, X_test, Y_test)
 
 
 
