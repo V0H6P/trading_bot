@@ -5,14 +5,17 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 from sklearn.preprocessing import PolynomialFeatures
-import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
 
-n = 10000 # 45000 -> env. 1 mois de données
-p = 500
+# Pour n = 10000, p = 20, sans regularisation, on obtient 51.6% de précision
+
+n = 45000 # 45000 -> env. 1 mois de données
+p = 10
 epsilon = 0 
 
 def fill_data(n,p, epsilon, start_time):
     
+    print(f"Remplissage des données pour n={n}, p={p}, epsilon={epsilon}, start_time={start_time}")
     X = np.zeros((n, p))
     Y = np.zeros((n))
 
@@ -40,25 +43,29 @@ def fill_data(n,p, epsilon, start_time):
         else:
             Y[i] = 0    
     
+    print(f"Données remplies: X shape = {X.shape}, Y shape = {Y.shape}")
     return X, Y
 
 X, Y = fill_data(n, p, epsilon, "2025-10-1 00:00:00")
 
 # Traitement des données pour la régression logistique
+print("Traitement des données pour la régression logistique...")
 scaler = StandardScaler()
 poly = PolynomialFeatures(2)
-
-
 X = scaler.fit_transform(X)
 X_poly = poly.fit_transform(X)
-X_test, Y_test = fill_data(1000, p, epsilon, "2025-12-1 00:00:00")
-X_test = scaler.transform(X_test)
-X_test_poly = poly.transform(X_test)
+
+# Split des données en ensemble d'entraînement et de test
+print("Split des données en ensemble d'entraînement et de test...")
+X_train, X_test, Y_train, Y_test = train_test_split(X_poly, Y, test_size=0.2, random_state=42)
 
 # Entraînement du modèle de régression logistique
-logistic_model = LogisticRegression(max_iter=100000)
-logistic_model.fit(X_poly, Y)
+print("Entraînement du modèle de régression logistique...")
+logistic_model = LogisticRegression(max_iter=100000, penalty=None)
+logistic_model.fit(X_train, Y_train)
 
 # Précision du modèle de régression logistique
-accuracy = logistic_model.score(X_test_poly, Y_test)
-print(f"Précision du modèle de régression logistique avec polynôme degré 2: {accuracy * 100:.2f}%")  
+accuracy = logistic_model.score(X_test, Y_test)
+accuracy_train = logistic_model.score(X_train, Y_train)
+print(f"Précision du modèle de régression logistique sur l'ensemble d'entraînement: {accuracy_train * 100:.2f}%")
+print(f"Précision du modèle de régression logistique sur l'ensemble de test: {accuracy * 100:.2f}%")  
