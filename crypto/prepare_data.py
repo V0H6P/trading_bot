@@ -47,7 +47,7 @@ def bootstrap_set(start_time, nb_points, end_time):
     X, Y = labelize(df)
     print("nombre de points dans le dataset avant bootstrap : ", len(Y))
     print("nombre de points demandés pour le bootstrap : ", nb_points)
-    X_boot, Y_boot = resample(X, Y, replace=True, n_samples=nb_points, random_state=42)
+    X_boot, Y_boot = resample(X, Y, replace=True, n_samples=nb_points)
     return X_boot, Y_boot
 
 
