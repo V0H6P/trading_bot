@@ -2,7 +2,7 @@
 
 import xgboost as xgb
 from sklearn import svm
-from prepare_data import bootstrap_set
+from prepare_data import bootstrap_set, labelize
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 from sklearn.model_selection import train_test_split
@@ -11,9 +11,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 from sklearn.ensemble import AdaBoostClassifier
 from sklearn.tree import DecisionTreeClassifier
+from sql_to_df import sql_to_df_between_2_date
 start_time = "2025-11-15 00:00:00"
 end_time = "2025-12-04 17:20:00"
-nb_points = 10000
+nb_points = 28000
 
 # %% : Random forest et on prend la moyenne uniforme des résultats.
 
@@ -67,17 +68,19 @@ nb_points = 10000
 # %% ici on test XG boost
 
 # Préparation des données
-X, Y = bootstrap_set(start_time, nb_points, end_time)
+X, Y = labelize(sql_to_df_between_2_date(start_time, "2026-02-10 00:00:00"))
 scalerX = StandardScaler()
 X_s = scalerX.fit_transform(X)
 Y_c = Y.values.ravel()
 
 X_train, X_test, Y_train, Y_test = train_test_split(X_s, Y_c, test_size=0.3)
 
+print("Début fit")
 # Création et entraînement du modèle XGBoost
-xgb_clf = xgb.XGBClassifier(use_label_encoder=False, eval_metric='logloss', n_estimators=200)
+xgb_clf = xgb.XGBClassifier(eval_metric='logloss', n_estimators=200)
 xgb_clf.fit(X_train, Y_train)
 
+print("Test :")
 # Prédiction et évaluation
 Y_pred = xgb_clf.predict(X_test)
 print("Accuracy XGBoost :", accuracy_score(Y_test, Y_pred))
