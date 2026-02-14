@@ -1,6 +1,7 @@
 from sql_to_df import read_open, sql_to_df_between_2_date
 import pandas as pd
 from sklearn.utils import resample
+import numpy as np
 
 def labelize(df : pd.DataFrame):
     '''df est un dataframe pandas contenant des prix et des timestamp
@@ -49,6 +50,73 @@ def bootstrap_set(start_time, nb_points, end_time):
     print("nombre de points demandés pour le bootstrap : ", nb_points)
     X_boot, Y_boot = resample(X, Y, replace=True, n_samples=nb_points)
     return X_boot, Y_boot
+
+
+def compute_rsi(close:pd.Series, period:int=14):
+    delta = close.diff()
+
+    gain = delta.clip(lower=0)
+    loss = -delta.clip(upper=0)
+
+    avg_gain = gain.ewm(alpha=1/period, adjust=False).mean()
+    avg_loss = loss.ewm(alpha=1/period, adjust=False).mean()
+
+    rs = avg_gain / avg_loss
+    rsi = 100 - (100 / (1 + rs))
+
+    return rsi
+
+def compute_atr(df:pd.DataFrame, period=14):
+    """"df doit contenir les colonnes high, low, close"""
+    high = df["high"]
+    low = df["low"]
+    close = df["close"]
+
+    tr1 = high - low
+    tr2 = (high - close.shift()).abs()
+    tr3 = (low - close.shift()).abs()
+
+    tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
+
+    atr = tr.ewm(alpha=1/period, adjust=False).mean()
+
+    return atr
+
+def relativ_volume(volume:pd.Series, period=20):
+    avg_volume = volume.rolling(window=period).mean()
+    rel_vol = volume / avg_volume
+    return rel_vol
+
+def compute_hour(timestamp:pd.Series):
+    return timestamp.dt.hour
+
+def preprocess(df:pd.DataFrame):
+    """
+    Docstring for preprocess
+    
+    :param df: Description : dataframe des bougies contenant les colonnes Open, High, Low, Close, Volume ainsi qu'un timestamp.
+    :type df: pd.DataFrame
+    """
+
+    # Calcul du log return entre la ligne t et la ligne t-1, stocké dans la ligne t
+    df['log_return'] = np.log(df['Close'] / df["Close"].shift(1)) #.shift(n) récupère la donnée de la ligne t-n
+    
+    # Calcul des lag_return : la ligne t aura les infos des log return des lignes avant elles. Ca "remplace" le fait de mettre 99 prix en entrée : ici on a 99 lag return
+    for i in range(1, 99):
+        df[f'return_lag{i}'] = df["log_return"].shift(i) 
+
+    
+    # Calcul de RSI_14
+    df["rsi_14"] = compute_rsi(df["Close"], period=14)
+
+    # Calcul de atr_14_normalisé
+    df["atr_14_norm"] = compute_atr(df, period=14) / df["Close"]
+
+    # Calcul du volume relatif : taille des bougies relativement aux 20 dernières.
+    df["relativ_volume_20"] = relativ_volume(df["volume"], period=20)
+
+    # Colonne heure de la journée
+    df["Hour"] = compute_hour(df['timestamp'])
 
 
 if __name__ == "__main__":
