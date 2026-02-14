@@ -1,0 +1,66 @@
+import xgboost as xgb
+from prepare_data import preprocess
+from sklearn.metrics import accuracy_score
+import numpy as np
+import pandas as pd
+from sklearn.tree import DecisionTreeClassifier
+from sql_to_df import sql_to_df_between_2_date_OHLCVT
+start_time = "2024-09-01 00:00:00"
+end_time = "2026-01-10 00:00:00"
+start_time_test = "2026-01-11 00:00:00"
+end_time_test = "2026-02-10 00:00:00"
+
+df = sql_to_df_between_2_date_OHLCVT(start_time, end_time)
+df = preprocess(df)
+Y_train = df["target"]
+X_train = df.drop(columns=["target"])
+
+df_test = sql_to_df_between_2_date_OHLCVT(start_time_test, end_time_test)
+df_test = preprocess(df_test)
+Y_test = df_test["target"]
+X_test = df_test.drop(columns=["target"])
+
+# %% XGBoost
+
+model = xgb.XGBClassifier(n_estimators=300, max_depth=2, eval_metric="logloss")
+model.fit(X_train, Y_train)
+
+# Accuracy sur le train:
+Y_pred_train = model.predict(X_train)
+accuracy_train = accuracy_score(Y_train, Y_pred_train)
+
+# Accuracy sur le test
+Y_pred = model.predict(X_test)
+accuracy = accuracy_score(Y_test, Y_pred)
+
+print("Accuracy du modèle XGBoost sur le train :", accuracy_train)
+print("Accuracy du modèle XGBoost :", accuracy)
+
+# %% LightGBM
+# import lightgbm as lgb 
+# lgb_model = lgb.LGBMClassifier(n_estimators=300, max_depth=2)
+# lgb_model.fit(X_train, Y_train)
+
+# # Accuracy sur le train:
+# Y_pred_train_lgb = lgb_model.predict(X_train)
+# accuracy_train_lgb = accuracy_score(Y_train, Y_pred_train_lgb)
+
+# Y_pred_lgb = lgb_model.predict(X_test)
+# accuracy_lgb = accuracy_score(Y_test, Y_pred_lgb)
+# print("Accuracy du modèle LightGBM sur le train :", accuracy_train_lgb)
+# print("Accuracy du modèle LightGBM :", accuracy_lgb)
+
+# %% CatBoost
+from catboost import CatBoostClassifier
+# cat_model = CatBoostClassifier(iterations=300, depth=2, verbose=0)
+# cat_model.fit(X_train, Y_train)
+
+# #Accuracy sur le train:
+# Y_pred_train_cat = cat_model.predict(X_train)
+# accuracy_train_cat = accuracy_score(Y_train, Y_pred_train_cat)
+
+# Y_pred_cat = cat_model.predict(X_test)
+# accuracy_cat = accuracy_score(Y_test, Y_pred_cat)
+
+# print("Accuracy du modèle CatBoost sur le train :", accuracy_train_cat)
+# print("Accuracy du modèle CatBoost :", accuracy_cat)

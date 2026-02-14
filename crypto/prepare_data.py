@@ -1,4 +1,4 @@
-from sql_to_df import read_open, sql_to_df_between_2_date
+from sql_to_df import read_open, sql_to_df_between_2_date, sql_to_df_between_2_date_OHLCVT
 import pandas as pd
 from sklearn.utils import resample
 import numpy as np
@@ -99,18 +99,23 @@ def preprocess(df:pd.DataFrame):
     """
 
     # Calcul du log return entre la ligne t et la ligne t-1, stocké dans la ligne t
-    df['log_return'] = np.log(df['Close'] / df["Close"].shift(1)) #.shift(n) récupère la donnée de la ligne t-n
+    df['log_return'] = np.log(df['close'] / df["close"].shift(1)) #.shift(n) récupère la donnée de la ligne t-n
     
     # Calcul des lag_return : la ligne t aura les infos des log return des lignes avant elles. Ca "remplace" le fait de mettre 99 prix en entrée : ici on a 99 lag return
-    for i in range(1, 99):
-        df[f'return_lag{i}'] = df["log_return"].shift(i) 
+    lagged = pd.DataFrame(
+        {f'return_lag{i}': df["log_return"].shift(i) for i in range(1, 99)},
+        index=df.index
+    )
+    df = pd.concat([df, lagged], axis=1)
 
     
-    # Calcul de RSI_14
-    df["rsi_14"] = compute_rsi(df["Close"], period=14)
+    # Calcul de RSI_i
+    df["rsi_14"] = compute_rsi(df["close"], period=14)
+    df["rsi_6"] = compute_rsi(df["close"], period=6)
+    df["rsi_28"] = compute_rsi(df["close"], period=28)
 
-    # Calcul de atr_14_normalisé
-    df["atr_14_norm"] = compute_atr(df, period=14) / df["Close"]
+    # Calcul de atr_i_normalisé
+    df["atr_14_norm"] = compute_atr(df, period=14) / df["close"]
 
     # Calcul du volume relatif : taille des bougies relativement aux 20 dernières.
     df["relativ_volume_20"] = relativ_volume(df["volume"], period=20)
@@ -118,12 +123,22 @@ def preprocess(df:pd.DataFrame):
     # Colonne heure de la journée
     df["Hour"] = compute_hour(df['timestamp'])
 
+    # calcul des label :
+    df['target'] = (df["close"].shift(-1) > df["close"]).astype(int)
+
+    # supprime les lignes qui ont des NaN (pas possible de calculer les valeurs, typiquemement la première ligne)
+    df.dropna(inplace=True)
+
+    # enlève les colonnes qui ne servent plus (OHLCV)
+    df.drop(columns=["open", "high", "low", "close", "volume", 'timestamp'], inplace=True)
+    return df
+
 
 if __name__ == "__main__":
     start_time = "2025-11-15 00:00:00"
     end_time = "2025-12-04 17:20:00"
-    nb_points = 1000
-    X, Y = bootstrap_set(start_time, nb_points, end_time)
-    print(Y.head())
+    df = sql_to_df_between_2_date_OHLCVT(start_time, end_time)
+    df = preprocess(df)
+    print(df.head())
 
 # pour l'instant dans la base de donnée trading, table BTCUSDT, les points sont entre 2025-11-15 00:00:00 et 2025-12-04 17:20:00 pour un total de 28401 point.
