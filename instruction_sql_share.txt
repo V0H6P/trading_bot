@@ -3,3 +3,6 @@ mysqldump -u root -p crypto_db > crypto_db.sql
 
 Pour l'importer :
 mysql -u [user] -p [nom_base] < crypto_db.sql
+
+trading.sql est devenu trop gros pour le push directement, donc je l'ai mis dans le gitignore, et je vais push une version compressée.
+Il faut donc penser à décompresser avant de faire la commande d'import.
