@@ -102,11 +102,16 @@ def preprocess(df:pd.DataFrame):
     df['log_return'] = np.log(df['close'] / df["close"].shift(1)) #.shift(n) récupère la donnée de la ligne t-n
     
     # Calcul des lag_return : la ligne t aura les infos des log return des lignes avant elles. Ca "remplace" le fait de mettre 99 prix en entrée : ici on a 99 lag return
+    index_i = [1, 4, 6, 9, 94, 2, 97, 79, 14] # liste des lagreturn les plus utiles pour catboost ("étude faites dans gradient_boosting.")
     lagged = pd.DataFrame(
-        {f'return_lag{i}': df["log_return"].shift(i) for i in range(1, 99)},
+        {f'return_lag{i}': df["log_return"].shift(i) for i in index_i},
         index=df.index
     )
     df = pd.concat([df, lagged], axis=1)
+
+    # Log return Open-to-High et Open-to-Low
+    df['log_return_open_high'] = np.log(df['high'] / df['open'])
+    df['log_return_open_low'] = np.log(df['low'] / df['open'])
 
     
     # Calcul de RSI_i
@@ -125,6 +130,9 @@ def preprocess(df:pd.DataFrame):
 
     # calcul des label :
     df['target'] = (df["close"].shift(-1) > df["close"]).astype(int)
+
+    # Calcul du spread :
+    df["spread_HL/C"] = (df["high"] - df["low"])/df["close"]
 
     # supprime les lignes qui ont des NaN (pas possible de calculer les valeurs, typiquemement la première ligne)
     df.dropna(inplace=True)

@@ -1,3 +1,6 @@
+# Attention, j'ai crée des nouvelles tables pour avoir les bougies a d'autre intervalle de temps (15 minutes, 1h)
+# Si tu veux récupérer plus de données, fais gaffe de bien mettre la bonne table dans df.to_qsl
+
 from binance import Client
 from datetime import datetime
 from sqlalchemy import create_engine
@@ -21,7 +24,7 @@ ticker = client.get_symbol_ticker(symbol="BTCUSDT") #renvoie le prix de l'indice
     # taker_buy_quote → équivalent de ce volume en devise de cotation
     # ignore → champ sans utilité (toujours 0)
 
-klines = client.get_historical_klines('BTCUSDT', Client.KLINE_INTERVAL_1MINUTE, start_str='1 Sept, 2024', end_str='1 Sept, 2025')
+klines = client.get_historical_klines('BTCUSDT', Client.KLINE_INTERVAL_1HOUR, start_str='1 Sept, 2024', end_str='10 Feb, 2026')
 df = pd.DataFrame(klines, columns=[
     "timestamp", "open", "high", "low", "close", "volume",
     "close_time", "quote_asset_volume", "num_trades",
@@ -40,7 +43,7 @@ engine = create_engine(ENGINE_URL)
 try:
     # Récupérer les timestamps existants dans la base de données pour éviter les doublons
     existing_timestamps = pd.read_sql(
-        "SELECT DISTINCT timestamp FROM BTCUSDT", 
+        "SELECT DISTINCT timestamp FROM btcusdt_1h", 
         con=engine
     )
     
@@ -54,10 +57,16 @@ try:
     
     # Insérer uniquement les nouvelles bougies
     if not df_new.empty:
-        df_new.to_sql("BTCUSDT", con=engine, if_exists="append", index=False)
+        df_new.to_sql("btcusdt_1h", con=engine, if_exists="append", index=False)
         print(f"{len(df_new)} nouvelles bougies insérées avec succès")
     else:
         print("Aucune nouvelle bougie à insérer")
         
 except Exception as e:
-    print("Erreur lors de la connexion ou de l'insertion : ", e)
+    if "doesn't exist" in str(e):
+        # La table n'existe pas, on insère tout le DataFrame
+        df_new = df
+        print(f"Table absente, insertion de {len(df_new)} bougies")
+        df_new.to_sql("btcusdt_1h", con=engine, if_exists="append", index=False)
+    else :
+        print("Erreur lors de la connexion ou de l'insertion : ", e)

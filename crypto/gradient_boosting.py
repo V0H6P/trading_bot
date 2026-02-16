@@ -1,5 +1,5 @@
 import xgboost as xgb
-from prepare_data import preprocess
+from prepare_data_grb import preprocess
 from sklearn.metrics import accuracy_score
 import numpy as np
 import pandas as pd
@@ -22,19 +22,19 @@ X_test = df_test.drop(columns=["target"])
 
 # %% XGBoost
 
-model = xgb.XGBClassifier(n_estimators=300, max_depth=2, eval_metric="logloss")
-model.fit(X_train, Y_train)
+# model = xgb.XGBClassifier(n_estimators=300, max_depth=2, eval_metric="logloss")
+# model.fit(X_train, Y_train)
 
-# Accuracy sur le train:
-Y_pred_train = model.predict(X_train)
-accuracy_train = accuracy_score(Y_train, Y_pred_train)
+# # Accuracy sur le train:
+# Y_pred_train = model.predict(X_train)
+# accuracy_train = accuracy_score(Y_train, Y_pred_train)
 
-# Accuracy sur le test
-Y_pred = model.predict(X_test)
-accuracy = accuracy_score(Y_test, Y_pred)
+# # Accuracy sur le test
+# Y_pred = model.predict(X_test)
+# accuracy = accuracy_score(Y_test, Y_pred)
 
-print("Accuracy du modèle XGBoost sur le train :", accuracy_train)
-print("Accuracy du modèle XGBoost :", accuracy)
+# print("Accuracy du modèle XGBoost sur le train :", accuracy_train)
+# print("Accuracy du modèle XGBoost :", accuracy)
 
 # %% LightGBM
 # import lightgbm as lgb 
@@ -52,15 +52,22 @@ print("Accuracy du modèle XGBoost :", accuracy)
 
 # %% CatBoost
 from catboost import CatBoostClassifier
-# cat_model = CatBoostClassifier(iterations=300, depth=2, verbose=0)
-# cat_model.fit(X_train, Y_train)
+cat_model = CatBoostClassifier(iterations=300, depth=2, verbose=0)
+cat_model.fit(X_train, Y_train)
 
-# #Accuracy sur le train:
-# Y_pred_train_cat = cat_model.predict(X_train)
-# accuracy_train_cat = accuracy_score(Y_train, Y_pred_train_cat)
+#Accuracy sur le train:
+Y_pred_train_cat = cat_model.predict(X_train)
+accuracy_train_cat = accuracy_score(Y_train, Y_pred_train_cat)
 
-# Y_pred_cat = cat_model.predict(X_test)
-# accuracy_cat = accuracy_score(Y_test, Y_pred_cat)
+Y_pred_cat = cat_model.predict(X_test)
+accuracy_cat = accuracy_score(Y_test, Y_pred_cat)
 
-# print("Accuracy du modèle CatBoost sur le train :", accuracy_train_cat)
-# print("Accuracy du modèle CatBoost :", accuracy_cat)
+# # Les features les plus importantes selon CatBoost
+# importances_cat = cat_model.get_feature_importance()
+# features_name_cat = X_train.columns
+# feature_importance_cat = pd.DataFrame({'Feature': features_name_cat, 'Importance': importances_cat})
+# feature_importance_cat.sort_values(by='Importance', ascending=False, inplace=True)
+# print("Feature importance selon CatBoost :", feature_importance_cat.head(15))
+
+print("Accuracy du modèle CatBoost sur le train :", accuracy_train_cat)
+print("Accuracy du modèle CatBoost :", accuracy_cat)
