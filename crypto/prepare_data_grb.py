@@ -90,11 +90,13 @@ def relativ_volume(volume:pd.Series, period=20):
 def compute_hour(timestamp:pd.Series):
     return timestamp.dt.hour
 
+
+
 def preprocess(df:pd.DataFrame):
     """
     Docstring for preprocess
     
-    :param df: Description : dataframe des bougies contenant les colonnes Open, High, Low, Close, Volume ainsi qu'un timestamp.
+    :param df: Description : dataframe 1 min des bougies contenant les colonnes Open, High, Low, Close, Volume ainsi qu'un timestamp.
     :type df: pd.DataFrame
     """
 
@@ -134,11 +136,38 @@ def preprocess(df:pd.DataFrame):
     # Calcul du spread :
     df["spread_HL/C"] = (df["high"] - df["low"])/df["close"]
 
+    # Calcul des bougies 1h et 15 min ainsi que les rsi_14 respectifs.
+    df = df.set_index('timestamp') # l'index de ligne est maintenant le timestamp : necessaire pour les calculs qui suivent. Attention, la colonne timestamp n'existe plus.
+    df_1h = df.resample('1h').agg({
+    'open': 'first',
+    'high': 'max',
+    'low': 'min',
+    'close': 'last',
+    'volume': 'sum'
+    })
+
+    df_1h['rsi_14'] = compute_rsi(df_1h['close'])
+    df_1h['rsi_14_prev'] = df_1h['rsi_14'].shift(1) #pour évite le look-ahead bias
+    df['rsi_14_1h'] = df.index.map(lambda t: df_1h['rsi_14_prev'].asof(t)) # A chaque minute on associe le rsi_14 de l'heure finie
+
+
+    df_15min = df.resample('15min').agg({
+    'open': 'first',
+    'high': 'max',
+    'low': 'min',
+    'close': 'last',
+    'volume': 'sum'
+    })
+
+    df_15min['rsi_14'] = compute_rsi(df_15min['close'])
+    df_15min['rsi_14_prev'] = df_15min['rsi_14'].shift(1) #pour évite le look-ahead bias
+    df['rsi_14_15m'] = df.index.map(lambda t: df_15min['rsi_14_prev'].asof(t))
+
     # supprime les lignes qui ont des NaN (pas possible de calculer les valeurs, typiquemement la première ligne)
     df.dropna(inplace=True)
 
     # enlève les colonnes qui ne servent plus (OHLCV)
-    df.drop(columns=["open", "high", "low", "close", "volume", 'timestamp'], inplace=True)
+    df.drop(columns=["open", "high", "low", "close", "volume"], inplace=True)
     return df
 
 
@@ -148,5 +177,8 @@ if __name__ == "__main__":
     df = sql_to_df_between_2_date_OHLCVT(start_time, end_time)
     df = preprocess(df)
     print(df.head())
+    print(df['rsi_14_15m'].equals(df['rsi_14_1h']))
+    print(df['rsi_14'].equals(df['rsi_14_1h']))
+
 
 # pour l'instant dans la base de donnée trading, table BTCUSDT, les points sont entre 2025-11-15 00:00:00 et 2025-12-04 17:20:00 pour un total de 28401 point.
