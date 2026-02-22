@@ -91,6 +91,43 @@ def compute_hour(timestamp:pd.Series):
     return timestamp.dt.hour
 
 
+def target_TP_SL_ET(df: pd.DataFrame):
+    """
+    Calcule la target : premier événement qui arrive dans les 10 prochaines minutes :
+    take_profit (+0.5%), stop_loss (-0.3%) ou la fin des 10 minutes.
+    -1 : SL, 0 : end of time, 1 : TP
+    :param df: dataframe des klines 1 minute OHLCV.
+    """
+    tp_pct = 0.005  # +0.5%
+    sl_pct = -0.003 # -0.3%
+    n = 10
+
+    tp_hit = pd.DataFrame(False, index=df.index, columns=range(1, n+1))
+    sl_hit = pd.DataFrame(False, index=df.index, columns=range(1, n+1))
+
+    for k in range(1, n+1):
+        tp_hit[k] = df['high'].shift(-k) >= df['close'] * (1 + tp_pct)
+        sl_hit[k] = df['low'].shift(-k) <= df['close'] * (1 + sl_pct)
+
+    # Trouver le premier événement pour chaque ligne
+    first_tp = tp_hit.replace(False, np.nan).idxmax(axis=1, skipna=True) # Remplace les false par NaN, puis .idxmax(axis=1) renvoie le premier indice contenant 1 (tp atteint)
+    first_sl = sl_hit.replace(False, np.nan).idxmax(axis=1, skipna=True)
+
+    # Calcul du label
+    target = []
+    for i in df.index:
+        tp_idx = first_tp.loc[i]
+        sl_idx = first_sl.loc[i]
+        if pd.isna(tp_idx) and pd.isna(sl_idx):
+            target.append(0)
+        elif pd.isna(tp_idx):
+            target.append(-1)
+        elif pd.isna(sl_idx):
+            target.append(1)
+        else:
+            target.append(1 if tp_idx < sl_idx else -1)
+    return pd.Series(target, index=df.index)
+
 
 def preprocess(df:pd.DataFrame):
     """
@@ -131,7 +168,8 @@ def preprocess(df:pd.DataFrame):
     df["Hour"] = compute_hour(df['timestamp'])
 
     # calcul des label :
-    df['target'] = (df["close"].shift(-1) > df["close"]).astype(int)
+    # df['target'] = (df["close"].shift(-1) > df["close"]).astype(int) # Classification binaire 1 si le prix de la prochaine minute est plus grand,  0 sinon
+    df['target'] = target_TP_SL_ET(df)
 
     # Calcul du spread :
     df["spread_HL/C"] = (df["high"] - df["low"])/df["close"]

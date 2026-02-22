@@ -20,6 +20,8 @@ df_test = preprocess(df_test)
 Y_test = df_test["target"]
 X_test = df_test.drop(columns=["target"])
 
+p_0_test = -(Y_test.abs().sum() - len(Y_test))/len(Y_test) # Proportion de 0 dans les targets.
+
 # %% XGBoost
 
 # model = xgb.XGBClassifier(n_estimators=300, max_depth=2, eval_metric="logloss")
@@ -52,7 +54,7 @@ X_test = df_test.drop(columns=["target"])
 
 # %% CatBoost
 from catboost import CatBoostClassifier
-cat_model = CatBoostClassifier(iterations=300, depth=2, verbose=0)
+cat_model = CatBoostClassifier(iterations=300, depth=2, verbose=0, loss_function="MultiClass")
 cat_model.fit(X_train, Y_train)
 
 #Accuracy sur le train:
@@ -60,6 +62,7 @@ Y_pred_train_cat = cat_model.predict(X_train)
 accuracy_train_cat = accuracy_score(Y_train, Y_pred_train_cat)
 
 Y_pred_cat = cat_model.predict(X_test)
+p_0_pred = (Y_pred_cat.shape[0]-np.abs(Y_pred_cat).sum())/Y_pred_cat.shape[0]
 accuracy_cat = accuracy_score(Y_test, Y_pred_cat)
 
 # # Les features les plus importantes selon CatBoost
@@ -71,3 +74,5 @@ accuracy_cat = accuracy_score(Y_test, Y_pred_cat)
 
 print("Accuracy du modèle CatBoost sur le train :", accuracy_train_cat)
 print("Accuracy du modèle CatBoost :", accuracy_cat)
+print("Proportion de 0 dans le test : ", p_0_test)
+print("Proportion de 0 dans la prédiction : ", p_0_pred)
