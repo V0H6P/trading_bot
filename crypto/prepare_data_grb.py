@@ -2,6 +2,8 @@ from sql_to_df import read_open, sql_to_df_between_2_date, sql_to_df_between_2_d
 import pandas as pd
 from sklearn.utils import resample
 import numpy as np
+import warnings
+warnings.filterwarnings("ignore", category=FutureWarning)
 
 def labelize(df : pd.DataFrame):
     '''df est un dataframe pandas contenant des prix et des timestamp
@@ -129,6 +131,42 @@ def target_TP_SL_ET(df: pd.DataFrame):
     return pd.Series(target, index=df.index)
 
 
+def target_TP_SL_ET_ATR(df: pd.DataFrame):
+    """
+    Calcule la target : premier événement qui arrive dans les 10 prochaines minutes :
+    take_profit (prix + 2*atr), stop_loss (prix - atr) ou la fin des 10 minutes.
+    -1 : SL, 0 : end of time, 1 : TP
+    :param df: dataframe des klines 1 minute OHLCV.
+    """
+
+    n = 10
+
+    tp_hit = pd.DataFrame(False, index=df.index, columns=range(1, n+1))
+    sl_hit = pd.DataFrame(False, index=df.index, columns=range(1, n+1))
+
+    for k in range(1, n+1):
+        tp_hit[k] = df['high'].shift(-k) >= df['close'] + 2*df['atr_14']
+        sl_hit[k] = df['low'].shift(-k) <= df['close'] - df['atr_14']
+
+    # Trouver le premier événement pour chaque ligne
+    first_tp = tp_hit.replace(False, np.nan).idxmax(axis=1, skipna=True) # Remplace les false par NaN, puis .idxmax(axis=1) renvoie le premier indice contenant 1 (tp atteint)
+    first_sl = sl_hit.replace(False, np.nan).idxmax(axis=1, skipna=True)
+
+    # Calcul du label
+    target = []
+    for i in df.index:
+        tp_idx = first_tp.loc[i]
+        sl_idx = first_sl.loc[i]
+        if pd.isna(tp_idx) and pd.isna(sl_idx):
+            target.append(0)
+        elif pd.isna(tp_idx):
+            target.append(-1)
+        elif pd.isna(sl_idx):
+            target.append(1)
+        else:
+            target.append(1 if tp_idx < sl_idx else -1)
+    return pd.Series(target, index=df.index)
+
 def preprocess(df:pd.DataFrame):
     """
     Docstring for preprocess
@@ -159,7 +197,8 @@ def preprocess(df:pd.DataFrame):
     df["rsi_28"] = compute_rsi(df["close"], period=28)
 
     # Calcul de atr_i_normalisé
-    df["atr_14_norm"] = compute_atr(df, period=14) / df["close"]
+    df['atr_14'] = compute_atr(df, period=14)
+    df["atr_14_norm"] = df['atr_14'] / df["close"]
 
     # Calcul du volume relatif : taille des bougies relativement aux 20 dernières.
     df["relativ_volume_20"] = relativ_volume(df["volume"], period=20)
@@ -169,7 +208,7 @@ def preprocess(df:pd.DataFrame):
 
     # calcul des label :
     # df['target'] = (df["close"].shift(-1) > df["close"]).astype(int) # Classification binaire 1 si le prix de la prochaine minute est plus grand,  0 sinon
-    df['target'] = target_TP_SL_ET(df)
+    df['target'] = target_TP_SL_ET_ATR(df)
 
     # Calcul du spread :
     df["spread_HL/C"] = (df["high"] - df["low"])/df["close"]
@@ -214,9 +253,10 @@ if __name__ == "__main__":
     end_time = "2025-12-04 17:20:00"
     df = sql_to_df_between_2_date_OHLCVT(start_time, end_time)
     df = preprocess(df)
-    print(df.head())
-    print(df['rsi_14_15m'].equals(df['rsi_14_1h']))
-    print(df['rsi_14'].equals(df['rsi_14_1h']))
+    Y_test = df['target']
+    p_0_test = -(Y_test.abs().sum() - len(Y_test))/len(Y_test) # Proportion de 0 dans les targets.
+    print(p_0_test)
+
 
 
 # pour l'instant dans la base de donnée trading, table BTCUSDT, les points sont entre 2025-11-15 00:00:00 et 2025-12-04 17:20:00 pour un total de 28401 point.
