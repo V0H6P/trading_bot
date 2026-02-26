@@ -146,7 +146,7 @@ def target_TP_SL_ET_ATR(df: pd.DataFrame):
 
     for k in range(1, n+1):
         tp_hit[k] = df['high'].shift(-k) >= df['close'] + 2*df['atr_14']
-        sl_hit[k] = df['low'].shift(-k) <= df['close'] - df['atr_14']
+        sl_hit[k] = df['low'].shift(-k) <= df['close'] - 2*df['atr_14']
 
     # Trouver le premier événement pour chaque ligne
     first_tp = tp_hit.replace(False, np.nan).idxmax(axis=1, skipna=True) # Remplace les false par NaN, puis .idxmax(axis=1) renvoie le premier indice contenant 1 (tp atteint)
@@ -255,7 +255,9 @@ if __name__ == "__main__":
     df = preprocess(df)
     Y_test = df['target']
     p_0_test = -(Y_test.abs().sum() - len(Y_test))/len(Y_test) # Proportion de 0 dans les targets.
-    print(p_0_test)
+    p_m1_test = len(Y_test[Y_test<0])/len(Y_test) # Proportion de -1 dans les targets.
+    p_1_test = len(Y_test[Y_test>0])/len(Y_test)
+    print(f"test :-1 : {p_m1_test}, 0 : {p_0_test}, 1 : {p_1_test}")
 
 
 
