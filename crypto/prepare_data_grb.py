@@ -92,6 +92,34 @@ def relativ_volume(volume:pd.Series, period=20):
 def compute_hour(timestamp:pd.Series):
     return timestamp.dt.hour
 
+def MA(df:pd.DataFrame, period=10):
+    return df['close'].rolling(window=period).mean()
+
+def golden_point(short:pd.Series, long:pd.Series):
+    """ Croisement des Moving Average. 
+    Si short croise du bas vers le haut -> hausse, donc label 1
+    Si short croise du haut vers le bas -> baisse, donc label -1
+    0 sinon (pas de croisement)
+    """
+    s = short.copy()
+    l = long.copy()
+    
+    # État actuel
+    actuel_inf = (s < l)
+    actuel_sup = (s > l)
+    
+    # État précédent
+    precedent_inf = actuel_inf.shift(1)
+    precedent_sup = actuel_sup.shift(1)
+    
+    # Croisement vers le HAUT : avant en dessous, maintenant au-dessus ou égal
+    f_haut = precedent_inf & (actuel_sup | (s == l))
+    
+    # Croisement vers le BAS : avant au-dessus, maintenant en dessous ou égal
+    f_bas = precedent_sup & (actuel_inf | (s == l))
+    
+    return f_haut.astype(int) - f_bas.astype(int)
+
 
 def target_TP_SL_ET(df: pd.DataFrame):
     """
@@ -179,7 +207,8 @@ def preprocess(df:pd.DataFrame):
     df['log_return'] = np.log(df['close'] / df["close"].shift(1)) #.shift(n) récupère la donnée de la ligne t-n
     
     # Calcul des lag_return : la ligne t aura les infos des log return des lignes avant elles. Ca "remplace" le fait de mettre 99 prix en entrée : ici on a 99 lag return
-    index_i = [1, 4, 6, 9, 94, 2, 97, 79, 14] # liste des lagreturn les plus utiles pour catboost ("étude faites dans gradient_boosting.")
+    # index_i = [1, 4, 6, 9, 94, 2, 97, 79, 14] # liste des lagreturn les plus utiles pour catboost ("étude faites dans gradient_boosting.")
+    index_i = [i for i in range(1, 100)]
     lagged = pd.DataFrame(
         {f'return_lag{i}': df["log_return"].shift(i) for i in index_i},
         index=df.index
@@ -212,6 +241,11 @@ def preprocess(df:pd.DataFrame):
 
     # Calcul du spread :
     df["spread_HL/C"] = (df["high"] - df["low"])/df["close"]
+
+    # Indicateur Movering Average
+    df['MA_10'] = MA(df)
+    df['MA_50'] = MA(df, period=50)
+    df['golden_cross'] = golden_point(df['MA_10'], df['MA_50'])
 
     # Calcul des bougies 1h et 15 min ainsi que les rsi_14 respectifs.
     df = df.set_index('timestamp') # l'index de ligne est maintenant le timestamp : necessaire pour les calculs qui suivent. Attention, la colonne timestamp n'existe plus.
@@ -253,11 +287,12 @@ if __name__ == "__main__":
     end_time = "2025-12-04 17:20:00"
     df = sql_to_df_between_2_date_OHLCVT(start_time, end_time)
     df = preprocess(df)
-    Y_test = df['target']
-    p_0_test = -(Y_test.abs().sum() - len(Y_test))/len(Y_test) # Proportion de 0 dans les targets.
-    p_m1_test = len(Y_test[Y_test<0])/len(Y_test) # Proportion de -1 dans les targets.
-    p_1_test = len(Y_test[Y_test>0])/len(Y_test)
-    print(f"test :-1 : {p_m1_test}, 0 : {p_0_test}, 1 : {p_1_test}")
+    # Y_test = df['target']
+    # p_0_test = -(Y_test.abs().sum() - len(Y_test))/len(Y_test) # Proportion de 0 dans les targets.
+    # p_m1_test = len(Y_test[Y_test<0])/len(Y_test) # Proportion de -1 dans les targets.
+    # p_1_test = len(Y_test[Y_test>0])/len(Y_test)
+    # print(f"test :-1 : {p_m1_test}, 0 : {p_0_test}, 1 : {p_1_test}")
+    print(df['golden_cross'].abs().sum())
 
 
 
