@@ -1,6 +1,7 @@
 from sql_to_df import read_open, sql_to_df_between_2_date, sql_to_df_between_2_date_OHLCVT
 import pandas as pd
 from sklearn.utils import resample
+from sklearn.linear_model import LinearRegression
 import numpy as np
 import warnings
 warnings.filterwarnings("ignore", category=FutureWarning)
@@ -91,6 +92,13 @@ def relativ_volume(volume:pd.Series, period=20):
 
 def compute_hour(timestamp:pd.Series):
     return timestamp.dt.hour
+
+def rolling_slope(series: pd.Series, window: int = 10) -> pd.Series:
+    idx = np.arange(window).reshape(-1, 1)
+    def slope(x):
+        model = LinearRegression().fit(idx, x.values)
+        return model.coef_[0]
+    return series.rolling(window).apply(slope, raw=False)
 
 def MA(df:pd.DataFrame, period=10):
     return df['close'].rolling(window=period).mean()
@@ -215,7 +223,7 @@ def preprocess(df:pd.DataFrame):
     )
     df = pd.concat([df, lagged], axis=1)
 
-    # Log return Open-to-High et Open-to-Low
+    # Log return Open-to-High et Open-to-Low 
     df['log_return_open_high'] = np.log(df['high'] / df['open'])
     df['log_return_open_low'] = np.log(df['low'] / df['open'])
 
@@ -247,6 +255,9 @@ def preprocess(df:pd.DataFrame):
     df['MA_50'] = MA(df, period=50)
     df['golden_cross'] = golden_point(df['MA_10'], df['MA_50'])
 
+    # Rolling slope : donne le sens de variation sur les 10 derniers points
+    # df['rolling_slope'] = rolling_slope(df['close'])
+
     # Calcul des bougies 1h et 15 min ainsi que les rsi_14 respectifs.
     df = df.set_index('timestamp') # l'index de ligne est maintenant le timestamp : necessaire pour les calculs qui suivent. Attention, la colonne timestamp n'existe plus.
     df_1h = df.resample('1h').agg({
@@ -274,6 +285,11 @@ def preprocess(df:pd.DataFrame):
     df_15min['rsi_14_prev'] = df_15min['rsi_14'].shift(1) #pour évite le look-ahead bias
     df['rsi_14_15m'] = df.index.map(lambda t: df_15min['rsi_14_prev'].asof(t))
 
+    # On ne garde que 20 % des lignes dont target est 0 (pour que le modèle se concentre sur les mouvements)
+    non_zero_mask = df['target'] != 0
+    zero_sample = df[df['target'] == 0].sample(frac=0.2, random_state=42)
+    df = pd.concat([df[non_zero_mask], zero_sample]).sort_index()
+
     # supprime les lignes qui ont des NaN (pas possible de calculer les valeurs, typiquemement la première ligne)
     df.dropna(inplace=True)
 
@@ -292,7 +308,7 @@ if __name__ == "__main__":
     # p_m1_test = len(Y_test[Y_test<0])/len(Y_test) # Proportion de -1 dans les targets.
     # p_1_test = len(Y_test[Y_test>0])/len(Y_test)
     # print(f"test :-1 : {p_m1_test}, 0 : {p_0_test}, 1 : {p_1_test}")
-    print(df['golden_cross'].abs().sum())
+    print(df)
 
 
 
