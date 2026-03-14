@@ -1,0 +1,19 @@
+RSI : momemtum
+
+WMA : weighted moving average : trend
+EMA : trend
+SMA : trend
+HMA : Hull Moving average : pas dispo dans ta mais se calcule facilement avec WMA : HMA = WMA(2*WMA(n/2) − WMA(n)),sqrt(n)) avec n la taille de la fenêtre
+Triple EMA : Pas dispo dans la lib mais calculable facilement a partir de EMA : TEMA = 3*EMA - 3*EMA(EMA) + EMA(EMA(EMA))
+CCI : Commodity Channel Index : trend
+
+MACD : trend : moving average convergence divergence
+PPO : PercentagePriceOscillator : momemtum indicator
+ROC : Rate of Change : momemtum indicator
+
+DMI : trend : connu sous adx
+PSAR : trend indicator
+
+William %R : chiant à calculer
+CMO : chiant aussi
+CMFI : ok

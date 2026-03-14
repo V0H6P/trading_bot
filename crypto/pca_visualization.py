@@ -1,4 +1,4 @@
-from prepare_data import normal_set, bootstrap_set
+from prepare_data_grb import normal_set, bootstrap_set
 from sklearn.decomposition import PCA
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D  # nécessaire pour le plot 3D

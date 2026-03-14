@@ -2,7 +2,7 @@
 
 import xgboost as xgb
 from sklearn import svm
-from prepare_data import bootstrap_set, labelize
+from prepare_data_grb import bootstrap_set, labelize
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 from sklearn.model_selection import train_test_split

@@ -1,5 +1,5 @@
 from sklearn import svm
-from prepare_data import bootstrap_set
+from prepare_data_grb import bootstrap_set
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 from sklearn.model_selection import train_test_split
