@@ -80,7 +80,7 @@ def CMOIndicator(close: pd.Series, window: int = 14):
 def technical_indicator(df:pd.DataFrame):
     """df doit contenir high, low, close, volume
     Procédural, rajoute les colonnes des indicateurs et le label et enlève les autres"""
-    df.drop(columns='timestamp', axis=1, inplace=True)
+    # df.drop(columns='timestamp', axis=1, inplace=True)
     df['wma_9'] = tat.WMAIndicator(df['close']).wma() #1
     df['ema_14'] = tat.EMAIndicator(df['close']).ema_indicator() #2
     df['sma_14'] = tat.SMAIndicator(df['close'], window=14).sma_indicator() #3
@@ -116,22 +116,24 @@ def image_gen(df:pd.DataFrame, train:bool, scaler:MinMaxScaler = None):
     Chaque ligne de df est une bougie, chaque élément de image est la matrice associé à cette bougie et le label
     Le scaler est nécessaire que si train = False, le scaler fit sur les données d'entraînement (pas sur tout le dataframe pour éviter les fuites de données.) Il est paramétré avec l'argument feature_range=(-1, 1)"""
     # on utilise les indicateurs techniques
+    technical_indicator(df)
+    timestamp = df['timestamp'].reset_index(drop=True)
+    timestamp = timestamp[14:]
+
+    df.drop(columns="timestamp", inplace=True)
+    cols = [c for c in df.columns if c!='label']
     if not train:
         if scaler is None:
             raise MissingScalerError("Scaler obligatoire quand train = False")
         else :
-            technical_indicator(df)
-            cols = [c for c in df.columns if c!='label']
             df[cols] = scaler.transform(df[cols])
             label = df['label'].reset_index(drop=True)
             features = df.drop(columns="label").reset_index(drop=True)
             matrices = [features.iloc[i:i+15].to_numpy() for i in range(len(df) - 15 + 1)]
             y = label.iloc[14:].to_numpy()
             image = pd.DataFrame({"matrice": matrices, "label":y})
-            return image
+            return image, timestamp
     else :
-        technical_indicator(df)
-        cols = [c for c in df.columns if c!='label']
         scaler = MinMaxScaler(feature_range=(-1,1))
         df[cols] = scaler.fit_transform(df[cols])
         label = df['label'].reset_index(drop=True)
@@ -139,7 +141,7 @@ def image_gen(df:pd.DataFrame, train:bool, scaler:MinMaxScaler = None):
         matrices = [features.iloc[i:i+15].to_numpy() for i in range(len(df) - 15 + 1)]
         y = label.iloc[14:].to_numpy()
         image = pd.DataFrame({"matrice": matrices, "label":y})
-        return image, scaler
+        return image, scaler, timestamp
 
 
 
@@ -149,7 +151,7 @@ if __name__ == "__main__":
     start_time = "2024-09-01 00:00:00"
     end_time = "2026-02-10 00:00:00"
     df = sql_to_df_between_2_date_OHLCVT(start_time, end_time)
-    image, scaler = image_gen(df, train=True)
+    image, scaler, _ = image_gen(df, train=True)
     # print(image.head())
     idx = 10000
     ma_matrice = image["matrice"][idx]

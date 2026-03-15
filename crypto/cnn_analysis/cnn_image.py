@@ -137,10 +137,10 @@ def auto_training_config(train_size, device):
 if __name__ == "__main__":
     # 1) Data
     df = sql_to_df_between_2_date_OHLCVT("2024-09-01 00:00:00", "2026-01-10 00:00:00")
-    train_df, scaler = image_gen(df, train=True)
+    train_df, scaler, _ = image_gen(df, train=True)
 
     df_val = sql_to_df_between_2_date_OHLCVT("2026-01-10 01:00:00", "2026-02-10 00:00:00")
-    val_df = image_gen(df_val, train=False, scaler=scaler)
+    val_df,  _ = image_gen(df_val, train=False, scaler=scaler)
 
 
     train_ds = CandlesImageDataset(train_df)
