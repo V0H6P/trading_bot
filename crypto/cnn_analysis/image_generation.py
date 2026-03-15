@@ -105,7 +105,10 @@ def technical_indicator(df:pd.DataFrame):
     df.dropna(inplace=True)
 
     # enlève les colonnes qui ne servent plus (OHLCV)
-    df.drop(columns=["open", "high", "low", "close", "volume"], inplace=True)
+    columns=["open", "high", "low", "close", "volume", "timestamp"]
+    raw = df[columns]
+    df.drop(columns=columns, inplace=True)
+    return raw
 
 class MissingScalerError(Exception):
     """Levée quand scaler est absent alors qu'il est requis"""
@@ -116,11 +119,7 @@ def image_gen(df:pd.DataFrame, train:bool, scaler:MinMaxScaler = None):
     Chaque ligne de df est une bougie, chaque élément de image est la matrice associé à cette bougie et le label
     Le scaler est nécessaire que si train = False, le scaler fit sur les données d'entraînement (pas sur tout le dataframe pour éviter les fuites de données.) Il est paramétré avec l'argument feature_range=(-1, 1)"""
     # on utilise les indicateurs techniques
-    technical_indicator(df)
-    timestamp = df['timestamp'].reset_index(drop=True)
-    timestamp = timestamp[14:]
-
-    df.drop(columns="timestamp", inplace=True)
+    raw = technical_indicator(df)
     cols = [c for c in df.columns if c!='label']
     if not train:
         if scaler is None:
@@ -132,7 +131,7 @@ def image_gen(df:pd.DataFrame, train:bool, scaler:MinMaxScaler = None):
             matrices = [features.iloc[i:i+15].to_numpy() for i in range(len(df) - 15 + 1)]
             y = label.iloc[14:].to_numpy()
             image = pd.DataFrame({"matrice": matrices, "label":y})
-            return image, timestamp
+            return image, raw[14:].reset_index(drop=True)
     else :
         scaler = MinMaxScaler(feature_range=(-1,1))
         df[cols] = scaler.fit_transform(df[cols])
@@ -141,7 +140,7 @@ def image_gen(df:pd.DataFrame, train:bool, scaler:MinMaxScaler = None):
         matrices = [features.iloc[i:i+15].to_numpy() for i in range(len(df) - 15 + 1)]
         y = label.iloc[14:].to_numpy()
         image = pd.DataFrame({"matrice": matrices, "label":y})
-        return image, scaler, timestamp
+        return image, scaler, raw[14:].reset_index(drop=True)
 
 
 
