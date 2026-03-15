@@ -139,7 +139,7 @@ def image_gen(df:pd.DataFrame, train:bool, scaler:MinMaxScaler = None):
         matrices = [features.iloc[i:i+15].to_numpy() for i in range(len(df) - 15 + 1)]
         y = label.iloc[14:].to_numpy()
         image = pd.DataFrame({"matrice": matrices, "label":y})
-        return image
+        return image, scaler
 
 
 
@@ -149,7 +149,7 @@ if __name__ == "__main__":
     start_time = "2024-09-01 00:00:00"
     end_time = "2026-02-10 00:00:00"
     df = sql_to_df_between_2_date_OHLCVT(start_time, end_time)
-    image = image_gen(df, train=True)
+    image, scaler = image_gen(df, train=True)
     # print(image.head())
     idx = 10000
     ma_matrice = image["matrice"][idx]
