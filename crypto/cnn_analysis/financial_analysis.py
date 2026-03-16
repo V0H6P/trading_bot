@@ -73,11 +73,11 @@ fees = .001 # 0.1 %
 for i in range(1,n):
     label = predict_one_image(bot, matrices[i], device=device)
     if Capital_BTC == 0: # On attend le premier ordre buy
-        if label == 1: # BUY
+        if label == 2: # BUY
             Capital_BTC = (Capital*(1-fees)) / raw["close"][i-1]
             Capital = 0
     else :
-        if label == 2 : #SELL
+        if label == 1 : #SELL
             Capital = Capital_BTC * raw['close'][i-1]*(1 - fees)
             Capital_BTC = 0
     Patrimoine.append(Capital + Capital_BTC*raw["close"][i-1]) #un point toutes les heures
