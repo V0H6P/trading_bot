@@ -1,0 +1,2 @@
+Quand le bot prédit un pic, il prédit en fait une grosse tendance haussière qui va continuer, et idem lorsqu'il prédit un creux.
+Ce modèle a été entraîné avec des bougies de 1h

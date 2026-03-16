@@ -24,7 +24,7 @@ ticker = client.get_symbol_ticker(symbol="BTCUSDT") #renvoie le prix de l'indice
     # taker_buy_quote → équivalent de ce volume en devise de cotation
     # ignore → champ sans utilité (toujours 0)
 
-klines = client.get_historical_klines('BTCUSDT', Client.KLINE_INTERVAL_1HOUR, start_str='1 Sept, 2024', end_str='10 Feb, 2026')
+klines = client.get_historical_klines('BTCUSDT', Client.KLINE_INTERVAL_15MINUTE, start_str='10 Feb, 2025', end_str='10 Sept, 2026')
 df = pd.DataFrame(klines, columns=[
     "timestamp", "open", "high", "low", "close", "volume",
     "close_time", "quote_asset_volume", "num_trades",
@@ -43,7 +43,7 @@ engine = create_engine(ENGINE_URL)
 try:
     # Récupérer les timestamps existants dans la base de données pour éviter les doublons
     existing_timestamps = pd.read_sql(
-        "SELECT DISTINCT timestamp FROM btcusdt_1h", 
+        "SELECT DISTINCT timestamp FROM btcusdt_15min", 
         con=engine
     )
     
@@ -57,7 +57,7 @@ try:
     
     # Insérer uniquement les nouvelles bougies
     if not df_new.empty:
-        df_new.to_sql("btcusdt_1h", con=engine, if_exists="append", index=False)
+        df_new.to_sql("btcusdt_15min", con=engine, if_exists="append", index=False)
         print(f"{len(df_new)} nouvelles bougies insérées avec succès")
     else:
         print("Aucune nouvelle bougie à insérer")
@@ -67,6 +67,6 @@ except Exception as e:
         # La table n'existe pas, on insère tout le DataFrame
         df_new = df
         print(f"Table absente, insertion de {len(df_new)} bougies")
-        df_new.to_sql("btcusdt_1h", con=engine, if_exists="append", index=False)
+        df_new.to_sql("btcusdt_15min", con=engine, if_exists="append", index=False)
     else :
         print("Erreur lors de la connexion ou de l'insertion : ", e)
