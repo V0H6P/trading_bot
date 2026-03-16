@@ -155,7 +155,15 @@ if __name__ == "__main__":
 
     model = PriceCNN(n_classes=3).to(device)
 
-    criterion = nn.CrossEntropyLoss()
+    # Modification des poids des classes car 0 est omniprésent
+    labels = train_df["label"].astype(int).to_numpy()
+    counts = np.bincount(labels, minlength=3).astype(np.float32)
+    counts = np.where(counts == 0, 1.0, counts) # évite division par zéro si classe absente
+    weights = counts.sum() / (len(counts) * counts)
+    weights = weights / weights.mean()
+    class_weights = torch.tensor(weights, dtype=torch.float32, device=device)
+    
+    criterion = nn.CrossEntropyLoss(weight=class_weights)   
     optimizer = torch.optim.AdamW(model.parameters(), lr=config["lr"], weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
         optimizer,
