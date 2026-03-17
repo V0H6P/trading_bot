@@ -80,15 +80,15 @@ for i in range(1,n):
         if label == 2: # BUY
             # le modèle détecte un pic, donc un fort mouvement haussier récent
             # Stratégie, on achète dans le momentum haussier
-            Capital_BTC = (Capital*(1-fees)) / raw["close"][i-1]
+            Capital_BTC = (Capital*(1-fees)) / raw["open"][i]
             Capital = 0
     else : # on a du btc, on cherche à vendre
         if label == 1 : #SELL
             # le modèle detecte un creux, donc une tendance baissière récente, on vend dans le momentum
-            Capital = Capital_BTC * raw['close'][i-1]*(1 - fees)
+            Capital = Capital_BTC * raw['open'][i]*(1 - fees)
             Capital_BTC = 0
-    Patrimoine.append(Capital + Capital_BTC*raw["close"][i-1]) #un point toutes les heures
-    current_bnh_value = quantity_btc_bnh*raw["close"][i-1]
+    Patrimoine.append(Capital + Capital_BTC*raw["open"][i]) #un point toutes les heures
+    current_bnh_value = quantity_btc_bnh*raw["open"][i]
     BTC_values.append(current_bnh_value) # Ce que valent actuellement les 1000$ de BTC
 
 import matplotlib.pyplot as plt
