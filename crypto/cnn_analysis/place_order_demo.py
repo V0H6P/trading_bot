@@ -101,7 +101,8 @@ if __name__ == '__main__':
     if decision in ('BUY', 'SELL'):
         order = place_market_order(symbol="BTCUSDT", side=decision, quantity=0.001)
         print('order')
+        get_account_balance()
     else :
         print("Pas d'ordre à placer (HOLD)")
 
-    get_account_balance()
+    

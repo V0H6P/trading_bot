@@ -5,7 +5,7 @@ import pandas as pd
 import torch
 import numpy as np
 
-def predict_one_image(bot, matrix, return_proba=False, device="cpu"):
+def predict_one_image(bot, matrix, return_proba=False):
     """
     Prédit le label d'une seule matrice image avec PriceCNN.
 
@@ -29,7 +29,7 @@ def predict_one_image(bot, matrix, return_proba=False, device="cpu"):
         (label, probabilités) si return_proba=True
     """
     bot.eval()
-    device = torch.device(device)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     if isinstance(matrix, torch.Tensor):
         x = matrix.detach().clone().float()
@@ -54,55 +54,55 @@ def predict_one_image(bot, matrix, return_proba=False, device="cpu"):
     return pred
 
 
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+if __name__ == "__main__":
+    df = sql_to_df_between_2_date_OHLCVT("2026-01-10 01:00:00", "2026-03-16 17:00:00", table="btcusdt_15min")
+    scaler = joblib.load("Weights/scaler_15min.joblib")
+    bot = PriceCNN()
+    bot.load_weights(filename="cnn_best_15min.pth")
+    images, raw = image_gen(df.copy(), train=False, scaler=scaler)
+    matrices, label = images['matrice'], images['label']
+    
+    Capital_bnh = 200 # $
+    Capital = 200 # $
+    Capital_BTC = 0 # en unité de btc
+    Patrimoine = []
+    n = len(images)
+    # print("n :", n)
+    fees = .001 # 0.1 %
 
-df = sql_to_df_between_2_date_OHLCVT("2026-01-10 01:00:00", "2026-03-16 17:00:00", table="btcusdt_15min")
-scaler = joblib.load("Weights/scaler_15min.joblib")
-bot = PriceCNN()
-bot.load_weights(filename="cnn_best_15min.pth")
-images, raw = image_gen(df.copy(), train=False, scaler=scaler)
-matrices, label = images['matrice'], images['label']
- 
-Capital_bnh = 200 # $
-Capital = 200 # $
-Capital_BTC = 0 # en unité de btc
-Patrimoine = []
-n = len(images)
-# print("n :", n)
-fees = .001 # 0.1 %
+    quantity_btc_bnh = (Capital*(1-fees))/raw['close'][0] # quantité de BTC
+    BTC_values = [quantity_btc_bnh*raw['close'][0]]
 
-quantity_btc_bnh = (Capital*(1-fees))/raw['close'][0] # quantité de BTC
-BTC_values = [quantity_btc_bnh*raw['close'][0]]
-
-for i in range(1,n):
-    label = predict_one_image(bot, matrices[i], device=device)
-    if Capital_BTC == 0: # On est en cash, on cherche à acheter
-        if label == 2: # BUY
-            # le modèle détecte un pic, donc un fort mouvement haussier récent
-            # Stratégie, on achète dans le momentum haussier
-            Capital_BTC = (Capital*(1-fees)) / raw["open"][i]
-            Capital = 0
-    else : # on a du btc, on cherche à vendre
-        if label == 1 : #SELL
-            # le modèle detecte un creux, donc une tendance baissière récente, on vend dans le momentum
-            Capital = Capital_BTC * raw['open'][i]*(1 - fees)
-            Capital_BTC = 0
-    Patrimoine.append(Capital + Capital_BTC*raw["open"][i]) #un point toutes les heures
-    current_bnh_value = quantity_btc_bnh*raw["open"][i]
-    BTC_values.append(current_bnh_value) # Ce que valent actuellement les 1000$ de BTC
-
-import matplotlib.pyplot as plt
+    for i in range(1,n):
+        label = predict_one_image(bot, matrices[i])
+        if Capital_BTC == 0: # On est en cash, on cherche à acheter
+            if label == 2: # BUY
+                # le modèle détecte un pic, donc un fort mouvement haussier récent
+                # Stratégie, on achète dans le momentum haussier
+                Capital_BTC = (Capital*(1-fees)) / raw["open"][i]
+                Capital = 0
+        else : # on a du btc, on cherche à vendre
+            if label == 1 : #SELL
+                # le modèle detecte un creux, donc une tendance baissière récente, on vend dans le momentum
+                Capital = Capital_BTC * raw['open'][i]*(1 - fees)
+                Capital_BTC = 0
+        Patrimoine.append(Capital + Capital_BTC*raw["open"][i]) #un point toutes les heures
+        current_bnh_value = quantity_btc_bnh*raw["open"][i]
+        BTC_values.append(current_bnh_value) # Ce que valent actuellement les 1000$ de BTC
 
 
-plt.figure(figsize=(12, 6))
-plt.plot(Patrimoine, label="Patrimoine")
-plt.plot(BTC_values, label="B&H")
-plt.title("Évolution du Patrimoine Vs Buy & Hold")
-plt.xlabel("15 minutes")
-plt.ylabel("Patrimoine ($)")
-plt.legend()
-plt.grid(True)
-plt.show()
+
+    import matplotlib.pyplot as plt
+
+    plt.figure(figsize=(12, 6))
+    plt.plot(Patrimoine, label="Patrimoine")
+    plt.plot(BTC_values, label="B&H")
+    plt.title("Évolution du Patrimoine Vs Buy & Hold")
+    plt.xlabel("15 minutes")
+    plt.ylabel("Patrimoine ($)")
+    plt.legend()
+    plt.grid(True)
+    plt.show()
 
 
 

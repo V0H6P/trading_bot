@@ -5,7 +5,7 @@ from datetime import datetime
 BASE_URL = "https://api.binance.com" # Pour Binance global, plus tard, il faudra modifier pour faire une identification api
 KLINES_ENDPOINT = "/api/v3/klines"
 
-def get_klines(symbol:str='BTCUSDT', interval:str="15m", limit:int=15):
+def get_klines(symbol:str='BTCUSDT', interval:str="15m", limit:int=54): # limit = 54 car certains indicateur nécessite beaucoup de ligne pour être calculé, et un test empirique montre qu'il faut 54 lignes pour générer la première image
     """Récupère les 'limit' (doit être inférieur à 1000) dernières klines pour le symbol et l'interval donnée"""
     params = {
         "symbol": symbol,
@@ -25,6 +25,7 @@ def get_klines(symbol:str='BTCUSDT', interval:str="15m", limit:int=15):
         open_time = datetime.fromtimestamp(open_time_ms/1000)
 
         kline = {
+            "timestamp" : open_time_ms, #nécessaire pour utiliser les fonction image_gen sur la sortie de get_klines
             "open_time" : open_time,
             "open" : float(k[1]),
             "high" : float(k[2]),

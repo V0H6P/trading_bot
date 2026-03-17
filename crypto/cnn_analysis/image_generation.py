@@ -77,9 +77,11 @@ def CMOIndicator(close: pd.Series, window: int = 14):
 
     return 100 * (us - ds) / denom
 
-def technical_indicator(df:pd.DataFrame):
+def technical_indicator(df:pd.DataFrame, real_time_data:bool=False):
     """df doit contenir high, low, close, volume
-    Procédural, rajoute les colonnes des indicateurs et le label et enlève les autres"""
+    Procédural, rajoute les colonnes des indicateurs et le label et enlève les autres
+    Si real_time_data = True, alors on nne calcul pas les labels car on veut juste générer les images pour les donner à manger au cnn.
+    """
     # df.drop(columns='timestamp', axis=1, inplace=True)
     df['wma_9'] = tat.WMAIndicator(df['close']).wma() #1
     df['ema_14'] = tat.EMAIndicator(df['close']).ema_indicator() #2
@@ -99,7 +101,8 @@ def technical_indicator(df:pd.DataFrame):
     df['cmf_21'] = CMFIndicator(df['high'], df['low'], df['close'], df['volume']) #13
     df['cmo_14'] = CMOIndicator(df['close']) #14
 
-    df['label'] = LabellingVector(df['close'])
+    if not real_time_data:
+        df['label'] = LabellingVector(df['close'])
 
     # supprime les lignes qui ont des NaN
     df.dropna(inplace=True)
@@ -114,13 +117,31 @@ class MissingScalerError(Exception):
     """Levée quand scaler est absent alors qu'il est requis"""
     pass
 
-def image_gen(df:pd.DataFrame, train:bool, scaler:MinMaxScaler = None):
+class TrainWithRealTimeData(Exception):
+    """Levée quand on appelle la fonction image_gen avec train = True et real_time_data = True, ce qui n'a pas de sens, car si real_time_data = True, on veut
+    créer des images en temps réel pour trader, on veut pas entraîner le modèle"""
+    pass
+
+def image_gen(df:pd.DataFrame, train:bool, scaler:MinMaxScaler = None, real_time_data:bool=False):
     """prend en entrée un dataframe brut OHLCVT, et renvoie un dataframe pandas (image) contenant les matrices images et les labels.
     Chaque ligne de df est une bougie, chaque élément de image est la matrice associé à cette bougie et le label
     Le scaler est nécessaire que si train = False, le scaler fit sur les données d'entraînement (pas sur tout le dataframe pour éviter les fuites de données.) Il est paramétré avec l'argument feature_range=(-1, 1)"""
     # on utilise les indicateurs techniques
-    raw = technical_indicator(df)
+    raw = technical_indicator(df, real_time_data=real_time_data)
     cols = [c for c in df.columns if c!='label']
+
+    if real_time_data:
+        if train :
+            raise TrainWithRealTimeData("Vous ne pouvez pas appeler la fonction avec train = real_time_data = true")
+        elif scaler is None:
+            raise MissingScalerError("Scaler obligatoire quand train = False")
+        else : 
+            df[cols] = scaler.transform(df[cols])
+            matrices = [df.iloc[i:i+15].to_numpy() for i in range(len(df) - 15 + 1)]
+            image = pd.DataFrame({"matrice": matrices})
+            return image, raw[14:].reset_index(drop=True)
+            
+
     if not train:
         if scaler is None:
             raise MissingScalerError("Scaler obligatoire quand train = False")
@@ -132,7 +153,7 @@ def image_gen(df:pd.DataFrame, train:bool, scaler:MinMaxScaler = None):
             y = label.iloc[14:].to_numpy()
             image = pd.DataFrame({"matrice": matrices, "label":y})
             return image, raw[14:].reset_index(drop=True)
-    else :
+    elif train :
         scaler = MinMaxScaler(feature_range=(-1,1))
         df[cols] = scaler.fit_transform(df[cols])
         label = df['label'].reset_index(drop=True)
@@ -141,6 +162,8 @@ def image_gen(df:pd.DataFrame, train:bool, scaler:MinMaxScaler = None):
         y = label.iloc[14:].to_numpy()
         image = pd.DataFrame({"matrice": matrices, "label":y})
         return image, scaler, raw[14:].reset_index(drop=True)
+    
+
 
 
 
