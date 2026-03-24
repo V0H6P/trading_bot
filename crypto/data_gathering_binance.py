@@ -24,7 +24,7 @@ ticker = client.get_symbol_ticker(symbol="BTCUSDT") #renvoie le prix de l'indice
     # taker_buy_quote → équivalent de ce volume en devise de cotation
     # ignore → champ sans utilité (toujours 0)
 
-klines = client.get_historical_klines('BTCUSDT', Client.KLINE_INTERVAL_15MINUTE, start_str='10 Feb, 2025', end_str='10 Sept, 2026')
+klines = client.get_historical_klines('BTCUSDT', Client.KLINE_INTERVAL_15MINUTE, start_str='01 Sept, 2023', end_str='01 Sept, 2024')
 df = pd.DataFrame(klines, columns=[
     "timestamp", "open", "high", "low", "close", "volume",
     "close_time", "quote_asset_volume", "num_trades",

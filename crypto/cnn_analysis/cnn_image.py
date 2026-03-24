@@ -26,7 +26,7 @@ class PriceCNN(nn.Module):
     def __init__(self, n_classes=3):
         super().__init__()
         self.features = nn.Sequential(
-            nn.Conv2d(1, 32, kernel_size=3, padding=1),
+            nn.Conv2d(1, 32, kernel_size=3, padding=1), # 1 canal d'entrée, 32 canal en sortie
             nn.ReLU(),
             nn.Conv2d(32, 64, kernel_size=3, padding=1),
             nn.ReLU(),

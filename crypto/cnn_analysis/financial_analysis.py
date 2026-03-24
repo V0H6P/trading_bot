@@ -55,13 +55,15 @@ def predict_one_image(bot, matrix, return_proba=False):
 
 
 if __name__ == "__main__":
-    df = sql_to_df_between_2_date_OHLCVT("2026-01-10 01:00:00", "2026-03-16 17:00:00", table="btcusdt_15min")
+    df = sql_to_df_between_2_date_OHLCVT("2023-09-01 01:00:00", "2023-10-01 01:00:00", table="btcusdt_15min")
     scaler = joblib.load("Weights/scaler_15min.joblib")
     bot = PriceCNN()
     bot.load_weights(filename="cnn_best_15min.pth")
     images, raw = image_gen(df.copy(), train=False, scaler=scaler)
     matrices, label = images['matrice'], images['label']
     
+
+    order = []
     Capital_bnh = 200 # $
     Capital = 200 # $
     Capital_BTC = 0 # en unité de btc
@@ -75,6 +77,7 @@ if __name__ == "__main__":
 
     for i in range(1,n):
         label = predict_one_image(bot, matrices[i])
+        order.append(label)
         if Capital_BTC == 0: # On est en cash, on cherche à acheter
             if label == 2: # BUY
                 # le modèle détecte un pic, donc un fort mouvement haussier récent
@@ -93,6 +96,8 @@ if __name__ == "__main__":
 
 
     import matplotlib.pyplot as plt
+
+
 
     plt.figure(figsize=(12, 6))
     plt.plot(Patrimoine, label="Patrimoine")
