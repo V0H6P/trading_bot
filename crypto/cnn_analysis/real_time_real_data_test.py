@@ -50,12 +50,12 @@ if __name__ == '__main__':
                     order = ['HOLD', 'SELL', 'BUY']
                     prediction = predict_one_image(bot=bot, matrix=image['matrice'][0])
                     side = order[prediction]
+                    close = klines[-1]['close']
                     if prediction == 0 :
                         print("HOLD")
                         real_side = side
                     else :
                         print(side)
-                        close = klines[-1]['close']
                         if side == "BUY":
                             if capital_dollars != 0:
                                 capital_BTC = (capital_dollars*(1-fee))/close
