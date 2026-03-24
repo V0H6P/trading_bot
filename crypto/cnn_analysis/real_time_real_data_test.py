@@ -72,7 +72,7 @@ if __name__ == '__main__':
                             else :
                                 real_side = 'HOLD'
                         
-                        patrimoine = capital_BTC + capital_dollars
+                    patrimoine = capital_BTC*close + capital_dollars
                     
 
                     now = datetime.datetime.now()
