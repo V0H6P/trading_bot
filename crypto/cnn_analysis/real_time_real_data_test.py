@@ -66,7 +66,7 @@ if __name__ == '__main__':
 
                         else :
                             if capital_BTC != 0:
-                                capital_dollars = capital_BTC*close(1-fee)
+                                capital_dollars = capital_BTC*close*(1-fee)
                                 capital_BTC = 0
                                 real_side = side
                             else :
