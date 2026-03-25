@@ -55,7 +55,7 @@ def predict_one_image(bot, matrix, return_proba=False):
 
 
 if __name__ == "__main__":
-    df = sql_to_df_between_2_date_OHLCVT("2023-09-01 01:00:00", "2023-10-01 01:00:00", table="btcusdt_15min")
+    df = sql_to_df_between_2_date_OHLCVT("2023-09-01 01:00:00", "2024-09-01 01:00:00", table="btcusdt_15min")
     scaler = joblib.load("Weights/scaler_15min.joblib")
     bot = PriceCNN()
     bot.load_weights(filename="cnn_best_15min.pth")

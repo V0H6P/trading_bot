@@ -5,9 +5,19 @@ from binance import Client
 from datetime import datetime
 from sqlalchemy import create_engine
 import pandas as pd
+from dotenv import load_dotenv
+import os
 
-api_key = "VKdb26CSgB37MEHQDMKoGaIwWypSaQ6IDg7Q9mjDrtH62vzHVXWBQ9CigCMJ7z0l"
-api_secret = "OrvJWBfBiJ2j9A8tctrIlahRYS8tLFobeZnLCRuUmNHg9SYG22TXu5QJd52mF0Mm"
+
+# Charger les variables d'environnement
+load_dotenv()
+
+api_key = os.getenv('BINANCE_API_KEY')
+api_secret = os.getenv("BINANCE_API_SECRET")
+
+# Vérifier que les clés API sont bien chargées
+if not api_key or not api_secret:
+    raise ValueError("Les variables d'environnement API_KEY et API_SECRET doivent être définies dans le fichier .env")
 
 client = Client(api_key, api_secret)
 ticker = client.get_symbol_ticker(symbol="BTCUSDT") #renvoie le prix de l'indice : {'symbol': 'BTCUSDT', 'price': '112296.43000000'}
